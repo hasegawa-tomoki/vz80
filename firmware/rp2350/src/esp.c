@@ -42,6 +42,7 @@ void esp_dump_log(unsigned wait_ms) {
     static char line[160], last[160]; unsigned n = 0, repeat = 0;
     absolute_time_t end = make_timeout_time_ms(wait_ms);
     while (!time_reached(end)) {
+        watchdog_update();                      // `esp log 10000` must not trip the 8 s console watchdog
         int ci = link_rx_getc(); if (ci < 0) continue;
         char c = (char)ci;
         if (c == '\r') continue;

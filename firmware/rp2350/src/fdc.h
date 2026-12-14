@@ -12,7 +12,7 @@
 #define FD_INT   2
 #define VD_MAX   6
 #define FD_UNITS (FD_INT + VD_MAX)
-#define FDD_POOL 4                          // PSRAM floppy image units (768 KB each, psram.h)
+#define FDD_POOL 2                          // PSRAM floppy image units (768 KB each, psram.h)
 #define HDD_MAX  2                          // hard disk rows at once
 #define HDD_MAX_BYTES (48u * 1024 * 1024)   // the far flash
 enum { FD_PHYSICAL = 0, FD_VIRTUAL = 1, FD_NONE = 2 };
@@ -32,6 +32,7 @@ bool fdc_swap(int a, int b, char *err, size_t n);              // exchange the i
 void fdc_shelf_deleted(int i);
 int  fdc_unit_by_name(const char *s);                          // "A" "B" "V1".."V6" -> 0..7, -1 otherwise
 const char *fdc_unit_name(int d);
+bool fdc_unit_info(int d, int *kind, int *state, int *shelf);   // sdapi.c: false if there is no such unit
 bool fdc_uses_shelf(int shelf_idx);
 void fdc_print_json(void);
 // Nextor rows (V1..): add / delete / reorder; each changes the drive letters, so the MSX must restart.

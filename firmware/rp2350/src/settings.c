@@ -1,5 +1,6 @@
 #include <string.h>
 #include <stddef.h>
+#include "link.h"
 #include "settings.h"
 #include "flashxip.h"
 #include "pico/stdlib.h"
@@ -44,6 +45,7 @@ void settings_load(void) {
     if (old.refresh_us <= 64) settings.refresh_us = old.refresh_us;
     if (version == 5) { uint32_t mhz; memcpy(&mhz, f + 24, 4); if (mhz == 150 || mhz == 200 || mhz == 250 || mhz == 300) settings.sys_mhz = mhz; }
 }
+bool settings_reset(void) { defaults(); return settings_save(); }
 bool settings_flash_check(void) {
     const uint8_t *f = (const uint8_t *)(XIP_BASE + SET_OFFSET);
     uint32_t magic, size; memcpy(&magic, f, 4); memcpy(&size, f + 8, 4);
@@ -56,6 +58,7 @@ bool settings_save(void) {
     settings.magic = SET_MAGIC; settings.version = SET_VERSION; settings.size = sizeof(settings_t);
     settings.crc = crc32(&settings, offsetof(settings_t, crc));
     memset(page, 0xFF, sizeof page); memcpy(page, &settings, sizeof settings);
+    link_flash_guard();
     uint32_t irq = save_and_disable_interrupts();
     bool lock = multicore_lockout_victim_is_initialized(1);   // core 1 must not touch PSRAM/XIP while the QMI is in direct mode
     if (lock) multicore_lockout_start_blocking();

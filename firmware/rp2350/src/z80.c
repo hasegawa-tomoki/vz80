@@ -6,7 +6,8 @@
 // Rarely touched state (alternate set, I, R, IM, IFF, interrupt bookkeeping) stays in the z80_t.
 #include "z80.h"
 #include "z80_mem.h"     // platform: mem_rd, mem_wr, fetch_op, io_rd, io_wr, int_ack
-uint16_t z80_io_pc;      // pc of the instruction doing I/O (for tracing)
+uint16_t z80_io_pc;
+uint8_t z80_r800;   // R800 instruction set on (MULUB / MULUW); otherwise those ED codes are NOPs as on a Z80      // pc of the instruction doing I/O (for tracing)
 
 // The CPU state the interpreter touches on every instruction. On the target these are pinned to
 // callee-saved registers for the whole compilation unit (GCC global register variables): the
@@ -719,6 +720,16 @@ dispatch:
                               f1 = (uint8_t)((f1 & ~(PF | YF | XF)) | p | ((pc >> 8) & (YF | XF)));
                           }
                           SETF(f1); break; }
+                      // R800 (MSX turboR): MULUB A,r (ED C1/C9/D1/D9/E1/E9/F9) and MULUW HL,BC / HL,SP (ED C3 / F3).
+                      // Flags as the R800: Z from the result, C = top bit of the result, S and P/V cleared, H and N kept.
+                      case 0xC1: case 0xC9: case 0xD1: case 0xD9: case 0xE1: case 0xE9: case 0xF9: {
+                          if (!z80_r800) END(8);
+                          unsigned res = (unsigned)a * GET_R((eop >> 3) & 7); SET_HL(res);
+                          SETF((f & (HF | NF)) | (res ? 0 : ZF) | ((res & 0x8000) ? CF : 0)); END(14); }
+                      case 0xC3: case 0xF3: {
+                          if (!z80_r800) END(8);
+                          uint32_t res = (uint32_t)hl * GET_RP((eop >> 4) & 3); SET_DE(res >> 16); SET_HL(res & 0xFFFF);
+                          SETF((f & (HF | NF)) | (res ? 0 : ZF) | ((res & 0x80000000u) ? CF : 0)); END(36); }
                       default: END(8);   // ED NOPs
                   } } break;
             case 0xF3: zp->iff1 = zp->iff2 = 0; SLOW(); END(4);

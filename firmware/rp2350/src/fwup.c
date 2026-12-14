@@ -22,8 +22,12 @@
 #define UF2_MAGIC1 0x9E5D5157u
 #define UF2_FAMILY_RP2350_ARM_S 0xE48BFF59u
 
-static uint8_t piece[PIECE];
-static uint8_t sector[SECTOR], first[SECTOR];
+// 12 KB used only while an update is received (a console command, nothing else runs then): the console's bus-capture
+// buffer lives in it too (RAM: the copy-to-RAM image overflowed by 7 KB, 2026-11-12).
+uint8_t fwup_scratch[3][4096] __attribute__((aligned(4)));
+#define piece  fwup_scratch[0]
+#define sector fwup_scratch[1]
+#define first  fwup_scratch[2]
 static uint32_t sector_base = 0xFFFFFFFFu, first_base = 0xFFFFFFFFu;
 static bool have_first, sector_dirty;
 static uint32_t slot_base;      // XIP address of the slot being written (A: XIP_BASE, B: XIP_BASE + SLOT_B_OFF)
@@ -31,8 +35,10 @@ static uint32_t slot_base;      // XIP address of the slot being written (A: XIP
 static bool read_exact(uint8_t *dst, uint32_t n) { return link_rx_read(dst, n, 5000); }
 
 static bool program_sector(uint32_t base, const uint8_t *data) {
+    crash_mark(52);
     led_note_disk();
     uint32_t off = base - XIP_BASE;
+    link_flash_guard();
     uint32_t irq = save_and_disable_interrupts();
     bool lock = multicore_lockout_victim_is_initialized(1);
     if (lock) multicore_lockout_start_blocking();
@@ -41,6 +47,7 @@ static bool program_sector(uint32_t base, const uint8_t *data) {
     flash_xip_safe();
     if (lock) multicore_lockout_end_blocking();
     restore_interrupts(irq);
+    crash_mark(53);
     return memcmp((const void *)base, data, SECTOR) == 0;
 }
 
@@ -58,8 +65,10 @@ void fwup_receive(uint32_t total, bool to_b) {
     memset(sector, 0xFF, SECTOR);
     printf("ready\n"); fflush(stdout);
     while (got < total && ok) {
+        crash_mark(50);
         uint32_t n = total - got < PIECE ? total - got : PIECE;
         if (!read_exact(piece, n)) { printf("err timeout at %lu\n", (unsigned long)got); ok = false; break; }
+        crash_mark(51);
         got += n;
         for (uint32_t o = 0; o + 512 <= n && ok; o += 512) {
             uint32_t *h = (uint32_t *)(piece + o);
@@ -76,7 +85,9 @@ void fwup_receive(uint32_t total, bool to_b) {
             }
             memcpy(sector + (addr - base), piece + o + 32, 256); sector_dirty = true; blocks++;
         }
+        crash_mark(54);
         if (ok) { printf("ok\n"); fflush(stdout); }
+        crash_mark(55);
     }
     if (ok && !flush_sector()) { printf("err verify %08lx\n", (unsigned long)sector_base); ok = false; }
     if (ok && have_first && !program_sector(first_base, first)) { printf("err verify first sector\n"); ok = false; }

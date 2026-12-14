@@ -14,11 +14,18 @@ uint32_t link_last_rx_ms(void);   // time of the last complete line from the ESP
 void link_begin(void);
 void link_end(void);
 bool link_request(const char *req, char *reply, size_t n, unsigned timeout_ms);
+int  link_fetch(const char *path, uint32_t off, uint32_t len, uint8_t *dst, unsigned timeout_ms, uint32_t *esp_us);   // part of a card file via the ESP32 ("?rd"), blocking; -1 on error
+bool link_fetch_begin(const char *path, uint32_t off, uint32_t len, uint8_t *dst, unsigned timeout_ms);   // asynchronous form: then link_fetch_poll() until it returns non-zero
+int  link_fetch_poll(uint32_t *esp_us);                      // 0 pending, >0 bytes received (done), -1 error
+bool link_fetch_busy(void);
+int  link_query(const char *req, uint8_t *dst, uint32_t cap, unsigned timeout_ms);   // "?REQ" answered like "?rd" ("!rd N US" + N bytes), blocking; bytes received (0 = none), -1 on error
 void link_set_baud(uint32_t baud);     // UART mode only; after the current output drained
 typedef struct { const void *p; uint32_t len; } link_piece_t;
 bool link_send_pieces(const link_piece_t *pieces, unsigned count);   // false if a send is in progress
 bool link_sending(void);
 void link_pump(void);
+bool link_wait_idle(unsigned timeout_ms);   // pump until no binary reply is going out (false on timeout)
+void link_flash_guard(void);               // call before a flash erase/program: a UART DMA reading PSRAM must not meet the XIP exit
 int link_rx_getc(void);                                    // -1 if nothing pending
 bool link_rx_read(uint8_t *dst, uint32_t n, unsigned timeout_ms);
 void link_stat_print(void);

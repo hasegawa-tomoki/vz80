@@ -11,3 +11,10 @@ firmware/esp32c3/dependencies.lock
 tests/host/sst_run
 tools/nextor/*.rom
 tools/nextor/*.dat
+tools/trdump/*.com
+tests/host/trdump_sim
+tests/host/sdapi_test
+/vz80-*.vzp
+tools/trdump/*.dsk
+tools/dos1/*.ROM
+tools/fm/*.rom

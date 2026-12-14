@@ -5,8 +5,9 @@ ESP32に何も書き込まれていない状態でのみ必要です。
 
 ## 前提
 
-- RP2350にvz80のファームが入っていること。
-- ESP-IDFが入っていて、`~/.espressif/python_env/*/bin/python`にesptoolがあること（ESP-IDFの環境なら自動で見つけます。別の場所なら`--python`で指定）。
+- RP2350にVZ80のファームが入っていること。
+- ESP-IDFが入っていて、`~/.espressif/python_env/*/bin/python`にesptoolがあること。
+  - ESP-IDFの環境なら自動で見つけます。別の場所なら`--python`で指定してください。
 - ESP32側のファームをビルド済みであること（`firmware/esp32c3/build/`）。
 
 ## 使い方
@@ -20,7 +21,7 @@ python3 tools/flash/espflash.py --both-slots firmware/esp32c3/build    # 両方�
 USBポートは`/dev/cu.usbmodem*`を自動で選びます（複数あるときは`--port`で指定）。  
 パーティション配置は`firmware/esp32c3/partitions.csv`で指定します（ota_0が0x10000、ota_1が0x200000）。
 
-## 使い方
+## 手順
 
 1. コンソールに`esp dl`を送り、ESP32をENとIO9でダウンロードモードに入れる（ROMの"waiting for download"を確認）。
 2. `esp bridge 120000`でブリッジを開き、esptoolを`--before no_reset --after no_reset`で実行。
@@ -31,6 +32,6 @@ USBポートは`/dev/cu.usbmodem*`を自動で選びます（複数あるとき�
 ## RP2350側の書き込み
 
 RP2350は`picotool`で書込します。  
-vz80のファームが起動していてUSBシリアルが見えている基板なら`picotool load -f -v firmware/rp2350/build/vz80.uf2`で書込が完了します。  
+VZ80のファームが起動していてUSBシリアルが見えている基板なら`picotool load -f -v firmware/rp2350/build/vz80.uf2`で書込が完了します。  
 USBシリアルが見えない基板はBOOTボタンを押しながらPCにUSBを接続するとRP2350のドライブが認識されるので`picotool load -v ... && picotool reboot`とするとファームウェアを書込できます。    
 他のファームウェアが残っている基板は先に`picotool erase -a`してファームウェアを削除してください。  

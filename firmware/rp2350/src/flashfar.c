@@ -53,9 +53,21 @@ static bool __no_inline_not_in_flash_func(wait_wip)(uint32_t max_us) {
 }
 static void __no_inline_not_in_flash_func(wren)(void) { uint8_t t = 0x06; cs(true); bulk(&t, NULL, 1); cs(false); }
 static inline bool in_far(uint32_t a, uint32_t n) { return a >= FAR_BASE && a + n <= FAR_END && a + n >= a; }
+// Buffers in the PSRAM (0x11000000+) cannot be touched inside a session (same QMI): such reads and programs go
+// 256 bytes at a time through an SRAM page, one session each (hdcache.c keeps its granule buffer there).
+static uint8_t far_tmp[256] __attribute__((aligned(4)));
+static inline bool is_psram(const void *p) { uintptr_t a = (uintptr_t)p; return a >= 0x11000000u && a < 0x11800000u; }
 
 bool __no_inline_not_in_flash_func(far_read)(uint32_t addr, uint8_t *buf, uint32_t n) {
     if (!in_far(addr, n)) return false;
+    if (is_psram(buf)) {
+        for (uint32_t off = 0; off < n; off += sizeof far_tmp) {
+            uint32_t k = n - off < sizeof far_tmp ? n - off : sizeof far_tmp;
+            far_begin(); cs(true); cmd_addr(0x13, addr + off); bulk(NULL, far_tmp, k); cs(false); far_end();
+            memcpy(buf + off, far_tmp, k);
+        }
+        return true;
+    }
     far_begin();
     cs(true); cmd_addr(0x13, addr); bulk(NULL, buf, n); cs(false);
     far_end();
@@ -64,6 +76,13 @@ bool __no_inline_not_in_flash_func(far_read)(uint32_t addr, uint8_t *buf, uint32
 bool __no_inline_not_in_flash_func(far_program)(uint32_t addr, const uint8_t *data, uint32_t n) {
     if (!in_far(addr, n) || (addr & 0xFF) || (n & 0xFF)) return false;
     bool ok = true;
+    if (is_psram(data)) {
+        for (uint32_t off = 0; off < n && ok; off += 256) {
+            memcpy(far_tmp, data + off, 256);
+            far_begin(); wren(); cs(true); cmd_addr(0x12, addr + off); bulk(far_tmp, NULL, 256); cs(false); ok = wait_wip(10000); far_end();
+        }
+        return ok;
+    }
     far_begin();
     for (uint32_t off = 0; off < n && ok; off += 256) {
         wren();

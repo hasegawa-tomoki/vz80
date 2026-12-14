@@ -31,6 +31,7 @@ void z80_reset(z80_t *z);
 // The interpreter proper; on the target it clobbers r4-r11 and must be called through z80_run/z80_step.
 void z80_core_run(z80_t *z, uint32_t until);
 extern uint16_t z80_io_pc;
+extern uint8_t z80_r800;   // 1: execute the R800 MULUB / MULUW (turboR); 0: ED NOPs
 // Debug trace: when z80_trace_on, every instruction start records PC/SP in a ring; a break condition
 // (PC inside [lo, hi], or SP below spmin) stops the core (z80_brk_hit) after recording that entry.
 #define Z80_TRACE_N 2048

@@ -11,3 +11,5 @@ esp_err_t h_rm(httpd_req_t *r);
 esp_err_t h_mkimg(httpd_req_t *r);
 esp_err_t h_imgresize(httpd_req_t *r);
 esp_err_t h_romhead(httpd_req_t *r);
+esp_err_t h_sdbench(httpd_req_t *r);
+extern uint8_t iobuf[4096];   // the httpd task's 4 KB work buffer

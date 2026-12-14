@@ -1,3 +1,5 @@
+#include "link.h"
+#include "hardware/structs/nvic.h"
 #include "crash.h"
 #include <string.h>
 #include <stdio.h>
@@ -67,16 +69,18 @@ void slot_launch_b(void) {
     atrans(SLOT_B_OFF, SLOT_SIZE);                          // (settings_save re-entered XIP: make sure B is mapped again)
     multicore_reset_core1();
     save_and_disable_interrupts();
-    irq_set_enabled(USBCTRL_IRQ, false);                    // (USB controller left as is: B re-initialises it)
+    irq_set_mask_n_enabled(0, ~0u, false); irq_set_mask_n_enabled(1, ~0u, false);   // B starts like a reset (its main re-enables PRIMASK)
+    nvic_hw->icpr[0] = ~0u; nvic_hw->icpr[1] = ~0u;
     scb_hw->vtor = XIP_BASE;
     __asm volatile("msr msp, %0\n bx %1" :: "r"(sp), "r"(pc) : "memory");
     __builtin_unreachable();
 }
 bool slot_is_b(void) { return in_b && !promoted; }
 
+static uint8_t buf[FLASH_SECTOR_SIZE];   // shared by program_sector_from / program_from_b (never nested; SRAM is tight, 2026-11-10)
 static bool program_from_b(uint32_t off) {
-    static uint8_t buf[FLASH_SECTOR_SIZE];
     memcpy(buf, (const void *)(XIP_BASE + SLOT_B_OFF + off), FLASH_SECTOR_SIZE);   // XIP is off during programming
+    link_flash_guard();
     uint32_t irq = save_and_disable_interrupts();
     bool lock = multicore_lockout_victim_is_initialized(1);
     if (lock) multicore_lockout_start_blocking();
@@ -89,8 +93,8 @@ static bool program_from_b(uint32_t off) {
 }
 
 static bool program_sector_from(uint32_t off, const uint8_t *src) {
-    static uint8_t buf[FLASH_SECTOR_SIZE];
     memcpy(buf, src, FLASH_SECTOR_SIZE);
+    link_flash_guard();
     uint32_t irq = save_and_disable_interrupts();
     bool lock = multicore_lockout_victim_is_initialized(1);
     if (lock) multicore_lockout_start_blocking();

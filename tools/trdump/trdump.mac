@@ -1,0 +1,557 @@
+; trdump.mac - TRDUMP.COM: dump the built-in ROMs of an MSX to files (made for the MSX turboR, but any MSX works).
+; MIT, part of vz80. Runs under MSX-DOS 1 / MSX-DOS 2 / Nextor.
+;
+;   TRDUMP        MAIN.ROM    (32 KB: the BIOS/BASIC slot, pages 0-1)
+;                 SUB.ROM     (16 KB: the SUB ROM slot, page 0)
+;                 KANJI.ROM   (32 KB: the SUB ROM slot, pages 1-2)
+;                 TITLE.ROM   (16 KB: slot 0-3, page 1 - the turboR title ROM; skipped when slot 0 is not expanded)
+;                 These four are what vz80's turboR mode takes (docs/turbor.md).
+;   TRDUMP ALL    every 16 KB cell (primary slot, secondary slot, page 0-2) that holds something and is not
+;                 the RAM, as S<p><s>P<n>.ROM, with a table on the screen. Use it when KANJI.ROM comes out
+;                 empty (the Kanji driver sits somewhere else on that machine) or to look at the other ROMs.
+;   TRDUMP FIRM   the whole firmware ROM of the turboR (FS-A1ST / FS-A1GT) through the Panasonic mapper in
+;                 slot 3-3, 8 KB banks selected at 6800h (low 8 bits) and 7FF8h (9th bit) and read at 4000h:
+;                 A1GTFIRM.ROM (512 banks, 4 MB) when bank 100h differs from bank 0, else A1STFIRM.ROM
+;                 (256 banks, 2 MB). The file holds every built-in ROM (BIOS, SUB, Kanji, DOS2, MSX-MUSIC,
+;                 the title ROM) and the internal software (Cockpit, MSX-JE, MSX-View): vz80 takes it on
+;                 its own. Needs a drive with room for it (a hard disk under Nextor).
+;
+; Bytes are read with the BIOS RDSLT (000Ch, which MSX-DOS keeps in page 0), so nothing stays mapped in
+; while the program runs. Page 3 is never read (the stack lives there). A MegaROM-style internal ROM
+; (the turboR DOS2 kernel, the Panasonic firmware) gives only the bank that is visible at the time.
+
+	.z80
+
+BDOS	equ	0005h
+RDSLT	equ	000Ch
+WRSLT	equ	0014h
+EXPTBL	equ	0FCC1h		; bit 7: primary slot expanded
+RAMAD0	equ	0F341h		; slot id of the RAM in page 0..3 (4 bytes)
+EXBRSA	equ	0FAF8h		; slot id of the SUB ROM
+_STROUT	equ	09h
+_FCLOSE	equ	10h
+_FMAKE	equ	16h
+_SETDTA	equ	1Ah
+_WRBLK	equ	26h
+PAGE	equ	4000h
+
+	org	100h
+
+start:	ld	de,banner
+	call	strout
+	ld	a,(80h)			; command line length
+	or	a
+	jr	z,default
+	ld	hl,81h
+skipsp:	ld	a,(hl)
+	inc	hl
+	cp	' '
+	jr	z,skipsp
+	and	0DFh
+	cp	'A'
+	jp	z,all
+	cp	'F'
+	jp	z,firm
+	ld	de,usage
+	jp	exit
+
+; ---- default: the three files vz80 takes ---------------------------------------------------------
+default:
+	ld	a,(EXPTBL)
+	and	80h			; the BIOS slot: primary 0, secondary 0
+	ld	(slot),a
+	ld	hl,fn_main
+	ld	b,0			; first page
+	ld	e,2			; pages
+	call	dumprom
+	ld	a,(EXBRSA)
+	ld	(slot),a
+	ld	hl,fn_sub
+	ld	b,0
+	ld	e,1
+	call	dumprom
+	ld	a,(EXBRSA)
+	ld	(slot),a
+	ld	hl,fn_kanji
+	ld	b,1
+	ld	e,2
+	call	dumprom
+	ld	a,(EXPTBL)
+	and	80h
+	jr	z,noopen		; slot 0 not expanded (not a turboR): there is no slot 0-3
+	ld	a,8Ch			; slot 0-3
+	ld	(slot),a
+	ld	hl,fn_open
+	ld	b,1
+	ld	e,1
+	call	dumprom
+noopen:	ld	de,done
+	jp	exit
+
+; ---- ALL: survey every cell ----------------------------------------------------------------------
+all:	ld	de,hdr_all
+	call	strout
+	xor	a
+	ld	(pri),a
+allp:	ld	a,(pri)
+	ld	hl,EXPTBL
+	add	a,l
+	ld	l,a
+	ld	a,(hl)
+	and	80h
+	ld	(exp),a
+	xor	a
+	ld	(sec),a
+alls:	ld	a,(sec)
+	rlca
+	rlca
+	ld	b,a
+	ld	a,(pri)
+	or	b
+	ld	b,a
+	ld	a,(exp)
+	or	b
+	ld	(slot),a
+	; the mapper RAM (same slot in every page under DOS): skip the whole slot
+	ld	hl,RAMAD0
+	ld	b,4
+ramchk:	ld	a,(slot)
+	cp	(hl)
+	jr	z,isram
+	inc	hl
+	djnz	ramchk
+	xor	a
+	ld	(pg),a
+allpg:	call	prcell			; "p-s page n: "
+	ld	a,(pg)
+	ld	b,a
+	call	readpage
+	call	allff
+	jr	nz,hasdata
+	ld	de,m_empty
+	call	strout
+	jr	nextpg
+hasdata:
+	ld	a,(buf)
+	cp	'A'
+	jr	nz,isdata
+	ld	a,(buf+1)
+	cp	'B'
+	jr	nz,isdata
+	ld	de,m_rom
+	call	strout
+	jr	wrcell
+isdata:	ld	de,m_data
+	call	strout
+wrcell:	call	cellname		; -> fn_cell
+	ld	hl,fn_cell
+	call	setname
+	call	mkfile
+	jp	c,errcreate
+	call	writepg
+	jp	c,errwrite
+	call	closef
+	ld	de,m_arrow
+	call	strout
+	ld	de,fn_cell
+	call	prname
+	ld	de,crlf
+	call	strout
+nextpg:	ld	a,(pg)
+	inc	a
+	ld	(pg),a
+	cp	3
+	jr	c,allpg
+	jr	nexts
+isram:	call	prslot
+	ld	de,m_ram
+	call	strout
+nexts:	ld	a,(exp)
+	or	a
+	jr	z,nextp			; not expanded: one secondary only
+	ld	a,(sec)
+	inc	a
+	ld	(sec),a
+	cp	4
+	jp	c,alls
+nextp:	ld	a,(pri)
+	inc	a
+	ld	(pri),a
+	cp	4
+	jp	c,allp
+	ld	de,done
+	jp	exit
+
+; ---- FIRM: the Panasonic-mapper firmware ROM in slot 3-3 ----------------------------------------
+firm:	ld	a,(EXPTBL+3)
+	and	80h
+	jp	z,errnoexp
+	ld	a,8Fh			; slot 3-3
+	ld	(slot),a
+	xor	a
+	ld	(bankhi),a
+	call	setbank			; bank 0 at 4000h
+	ld	hl,4000h
+	ld	a,(slot)
+	call	RDSLT
+	ei
+	cp	'A'
+	jp	nz,errnofw
+	ld	hl,4001h
+	ld	a,(slot)
+	call	RDSLT
+	ei
+	cp	'B'
+	jp	nz,errnofw
+	ld	de,m_fw
+	call	strout
+	ld	a,1			; bank 100h: the 9th bit alone
+	ld	(bankhi),a
+	xor	a
+	call	setbank
+	call	readhalf		; bank 100h -> buf
+	ld	hl,buf
+	ld	de,buf+2000h
+	ld	bc,2000h
+	ldir
+	xor	a
+	ld	(bankhi),a
+	call	setbank
+	call	readhalf		; bank 0 -> buf
+	ld	hl,buf
+	ld	de,buf+2000h
+	ld	bc,2000h
+fwcmp:	ld	a,(de)
+	cp	(hl)
+	jr	nz,fwgt
+	inc	hl
+	inc	de
+	dec	bc
+	ld	a,b
+	or	c
+	jr	nz,fwcmp
+	ld	hl,256			; bank 100h mirrors bank 0: 2 MB (FS-A1ST)
+	ld	(nbanks),hl
+	ld	de,m_st
+	call	strout
+	ld	hl,fn_st
+	jr	fwopen
+fwgt:	ld	hl,512			; 4 MB (FS-A1GT)
+	ld	(nbanks),hl
+	ld	de,m_gt
+	call	strout
+	ld	hl,fn_gt
+fwopen:	call	setname
+	ld	de,fn_fcb
+	call	prname
+	ld	de,m_colon
+	call	strout
+	call	mkfile
+	jp	c,errcreate
+	ld	hl,0
+fwloop:	ld	(bank),hl
+	ld	a,h
+	ld	(bankhi),a
+	ld	a,l
+	call	setbank
+	call	readhalf
+	xor	a			; bank 0 back while the file is written (the firmware's hooks may expect it)
+	ld	(bankhi),a
+	call	setbank
+	ld	hl,2000h
+	call	writen
+	jp	c,errwrite
+	ld	hl,(bank)
+	inc	hl
+	ld	a,l
+	and	1Fh
+	jr	nz,fwnext
+	push	hl
+	ld	de,m_dot		; one dot per 32 banks (256 KB)
+	call	strout
+	pop	hl
+fwnext:	ld	de,(nbanks)
+	push	hl
+	or	a
+	sbc	hl,de
+	pop	hl
+	jr	c,fwloop
+	call	closef
+	ld	de,m_ok
+	call	strout
+	ld	de,done
+	jp	exit
+setbank:			; bank A (low byte) + (bankhi) bit 0 -> region 4000h of slot (slot) (Panasonic mapper)
+	ld	e,a
+	ld	hl,6800h
+	ld	a,(slot)
+	call	WRSLT
+	ld	a,(bankhi)
+	and	1
+	rlca
+	rlca				; bit 2 = region 4000h
+	ld	e,a
+	ld	hl,7FF8h
+	ld	a,(slot)
+	call	WRSLT
+	ei
+	ret
+readhalf:			; 8 KB from 4000h of slot (slot) -> buf
+	ld	hl,4000h
+	ld	bc,2000h
+	jr	readn
+errnoexp:
+	ld	de,m_noexp
+	jp	exit
+errnofw:
+	ld	de,m_nofw
+	jp	exit
+
+; ---- dump E pages from page B of slot (slot) into file HL (11-char name) --------------------------
+dumprom:
+	push	bc
+	push	de
+	call	setname
+	ld	de,fn_fcb
+	call	prname
+	ld	de,m_from
+	call	strout
+	call	prslot
+	ld	de,m_colon
+	call	strout
+	call	mkfile
+	pop	de
+	pop	bc
+	jp	c,errcreate
+dumppg:	push	bc
+	push	de
+	call	readpage
+	call	allff
+	jr	nz,dumpwr
+	ld	de,m_ffpage
+	call	strout
+dumpwr:	call	writepg
+	pop	de
+	pop	bc
+	jp	c,errwrite
+	inc	b
+	dec	e
+	jr	nz,dumppg
+	call	closef
+	ld	de,m_ok
+	jp	strout
+
+; ---- read page B of slot (slot) into buf (16 KB) ----------------------------------------------------
+readpage:
+	ld	a,b
+	rrca
+	rrca
+	and	0C0h
+	ld	h,a
+	ld	l,0
+	ld	bc,PAGE
+readn:	ld	de,buf			; BC bytes from HL of slot (slot) -> buf
+rdloop:	push	bc
+	push	de
+	ld	a,(slot)
+	call	RDSLT			; A = byte; corrupts AF, BC, DE; interrupts off on return
+	pop	de
+	pop	bc
+	ld	(de),a
+	inc	de
+	inc	hl
+	dec	bc
+	ld	a,b
+	or	c
+	jr	nz,rdloop
+	ei
+	ret
+
+; Z if buf is all FFh (an empty slot)
+allff:	ld	hl,buf
+	ld	bc,PAGE
+alloop:	ld	a,(hl)
+	inc	a
+	ret	nz
+	inc	hl
+	dec	bc
+	ld	a,b
+	or	c
+	jr	nz,alloop
+	xor	a
+	ret
+
+; ---- files (FCB calls: the same under DOS 1, DOS 2 and Nextor) ------------------------------------
+setname:			; HL = 11-char name -> FCB
+	ld	de,fn_fcb
+	ld	bc,11
+	ldir
+	ret
+mkfile:				; create the file; record size 1, random record 0. Cy = error
+	xor	a
+	ld	(fcb),a			; default drive
+	ld	hl,fcb+12
+	ld	de,fcb+13
+	ld	bc,37-13
+	ld	(hl),a
+	ldir
+	ld	de,fcb
+	ld	c,_FMAKE
+	call	BDOS
+	inc	a			; FFh = error
+	scf
+	ret	z
+	ld	hl,1
+	ld	(fcb+0Eh),hl		; record size
+	or	a
+	ret
+writepg:			; buf (16 KB) -> file, appended. Cy = error
+	ld	hl,PAGE
+writen:	push	hl			; HL bytes of buf -> file, appended. Cy = error
+	ld	de,buf
+	ld	c,_SETDTA
+	call	BDOS
+	pop	hl
+	ld	de,fcb			; records of one byte
+	ld	c,_WRBLK
+	call	BDOS
+	or	a
+	ret	z
+	scf
+	ret
+closef:	ld	de,fcb
+	ld	c,_FCLOSE
+	jp	BDOS
+
+; ---- output ------------------------------------------------------------------------------------------
+strout:	ld	c,_STROUT
+	jp	BDOS
+prname:				; DE = 11-char name: "NAME.EXT" (padding spaces dropped)
+	push	de
+	ex	de,hl			; HL = name
+	ld	de,nmbuf
+	ld	b,8
+prn1:	ld	a,(hl)
+	inc	hl
+	cp	' '
+	jr	z,prn2
+	ld	(de),a
+	inc	de
+prn2:	djnz	prn1
+	ld	a,'.'
+	ld	(de),a
+	inc	de
+	ld	bc,3
+	ldir				; ext
+	ld	a,'$'
+	ld	(de),a
+	ld	de,nmbuf
+	call	strout
+	pop	de
+	ret
+prslot:				; (slot) as "p-s" (expanded) or "p"
+	ld	a,(slot)
+	and	3
+	add	a,'0'
+	ld	(slbuf),a
+	ld	a,(slot)
+	bit	7,a
+	jr	nz,prsl2
+	ld	a,'$'
+	ld	(slbuf+1),a
+	jr	prsl3
+prsl2:	rrca
+	rrca
+	and	3
+	add	a,'0'
+	ld	(slbuf+2),a
+	ld	a,'-'
+	ld	(slbuf+1),a
+	ld	a,'$'
+	ld	(slbuf+3),a
+prsl3:	ld	de,slbuf
+	jp	strout
+prcell:				; "p-s page n: "
+	call	prslot
+	ld	de,m_page
+	call	strout
+	ld	a,(pg)
+	add	a,'0'
+	ld	(pgbuf),a
+	ld	de,pgbuf
+	jp	strout
+cellname:			; "S<p><s>P<n>   ROM" -> fn_cell
+	ld	a,(pri)
+	add	a,'0'
+	ld	(fn_cell+1),a
+	ld	a,(sec)
+	add	a,'0'
+	ld	(fn_cell+2),a
+	ld	a,(pg)
+	add	a,'0'
+	ld	(fn_cell+4),a
+	ret
+
+errcreate:
+	ld	de,m_errcre
+	jr	exit
+errwrite:
+	call	closef
+	ld	de,m_errwr
+exit:	call	strout
+	ld	c,0
+	jp	BDOS
+
+; ---- data ------------------------------------------------------------------------------------------------
+banner:	db	"TRDUMP 1.0 - dump the built-in ROMs (vz80)",13,10,"$"
+usage:	db	"usage: TRDUMP        MAIN.ROM SUB.ROM KANJI.ROM TITLE.ROM",13,10
+	db	"       TRDUMP ALL    every ROM cell as S<p><s>P<n>.ROM",13,10
+	db	"       TRDUMP FIRM   the whole firmware ROM (slot 3-3) as A1GTFIRM.ROM / A1STFIRM.ROM",13,10,"$"
+hdr_all:db	"slot    page  contents",13,10,"$"
+done:	db	"done.",13,10,"$"
+m_from:	db	"  <- slot $"
+m_colon:db	": $"
+m_ffpage:
+	db	"(a page reads all FFh: empty?) $"
+m_ok:	db	"ok",13,10,"$"
+m_page:	db	"   page $"
+m_empty:db	"  empty",13,10,"$"
+m_rom:	db	"  ROM (AB header)$"
+m_data:	db	"  data$"
+m_ram:	db	"   (all)  RAM, skipped",13,10,"$"
+m_arrow:db	"  -> $"
+m_fw:	db	"firmware ROM at slot 3-3: $"
+m_gt:	db	"FS-A1GT (512 banks, 4 MB)",13,10,"$"
+m_st:	db	"FS-A1ST (256 banks, 2 MB)",13,10,"$"
+m_dot:	db	".$"
+m_noexp:db	"slot 3 is not expanded: no firmware ROM here",13,10,"$"
+m_nofw:	db	"no Panasonic firmware ROM at slot 3-3 (not a turboR?)",13,10,"$"
+m_errcre:
+	db	13,10,"cannot create the file (disk full or write protected?)",13,10,"$"
+m_errwr:db	13,10,"write error (disk full?)",13,10,"$"
+crlf:	db	13,10,"$"
+
+fn_main:	db	"MAIN    ROM"
+fn_sub:		db	"SUB     ROM"
+fn_kanji:	db	"KANJI   ROM"
+fn_open:	db	"TITLE   ROM"
+fn_cell:	db	"S00P0   ROM"
+fn_gt:		db	"A1GTFIRMROM"
+fn_st:		db	"A1STFIRMROM"
+
+fcb:	db	0
+fn_fcb:	ds	11
+	ds	37-12
+slot:	db	0
+pri:	db	0
+sec:	db	0
+pg:	db	0
+exp:	db	0
+bankhi:	db	0
+bank:	dw	0
+nbanks:	dw	0
+pgbuf:	db	"0: $"
+slbuf:	ds	4
+nmbuf:	ds	13
+	ds	2			; keep buf away from the last string
+buf	equ	$

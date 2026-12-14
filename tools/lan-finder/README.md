@@ -1,6 +1,6 @@
 # tools/lan-finder — LAN内の機器探し
 
-同じLANにあるvz80（と同じ作りのvfd68 / vhd68 / vmpu68）を探して一覧表示します。  
+同じLANにあるVZ80（と同じ作りのVFD68 / VHD68 / VMPU68）を探して一覧表示します。  
 
 ## 使い方
 

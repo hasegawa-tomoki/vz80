@@ -15,6 +15,10 @@ void vdp_observe_write(uint8_t port, uint8_t v);
 void vdp_observe_read(uint8_t port, uint8_t v);
 int vdp_screen_text(char *out, int outsz, int *cols);
 uint8_t vdp_reg(int r);
+// R#0-31 at the start of the last complete frame (base, 32 bytes) and the display register writes during it:
+// n x [line, register, value], n <= VDP_FLOG_MAX. Without a recent vertical blank: the current registers, 0.
+#define VDP_FLOG_MAX    96
+unsigned vdp_frame(uint8_t *base, uint8_t *log);
 uint16_t vdp_palette(int i);              // 0x0GRB? no: bits 0-2 B, 4-6 R, 8-10 G (V9938 order R,B / G)
 uint32_t vdp_vram_addr(void);
 const uint8_t *vdp_vram(void);            // shadow base

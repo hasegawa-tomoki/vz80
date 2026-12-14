@@ -16,6 +16,7 @@ void bus_io_write(uint16_t a, uint8_t d);
 uint8_t bus_m1(uint16_t a);        // opcode fetch (memory read with /M1)
 void bus_refresh(uint8_t r);
 uint8_t bus_int_ack(uint16_t pc);
+void bus_wait_done(void);          // wait until every posted transfer has finished on the bus (strobes up)
 void bus_drain(void);              // wait until every posted transfer has left the FIFOs
 // Bench helpers (USB-only board): local 3.58 MHz CLK on the CLK pin, pull-based data injection.
 void bus_bench_clock(bool on);

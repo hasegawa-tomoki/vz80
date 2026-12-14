@@ -12,3 +12,4 @@ typedef struct { char magic[4]; uint32_t hdr_size; char label[24]; uint32_t rp_o
 typedef int (*fw_read_fn)(void *ctx, uint8_t *buf, size_t n);   // bytes read, <= 0 on failure
 bool fw_check_header(const uint8_t *hb, vzp_hdr_t *h, uint32_t total_len, char *status, size_t n);
 int  fw_install(const vzp_hdr_t *h, fw_read_fn rd, void *ctx, char *status, size_t n);   // 0 ok (caller restarts the ESP32 when h->esp_len)
+int web_sdjob(int type, const char *target, const char *path);   // queue a mount for the MSX-side SD card API; 0 queued or an API status (docs/sdapi.md)

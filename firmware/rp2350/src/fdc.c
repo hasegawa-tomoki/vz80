@@ -1,3 +1,4 @@
+#include "hdcache.h"
 #include "fdc.h"
 #include "shelf.h"
 #include "psram.h"
@@ -208,10 +209,13 @@ typedef struct { int shelf; uint32_t base; bool dirty; uint32_t used; } wb_t;   
 static wb_t wb[WB_SLOTS]; static uint32_t wb_seq, wb_last_ms;
 #define WB_DATA(s) ((uint8_t *)(HDD_WORK + (uint32_t)(s) * 4096u))
 #define HDD_DIRTY(h) ((uint32_t *)(HDD_WORK + 0x4000u + (uint32_t)(h) * (HDD_BLOCKS / 8)))   // HDD_MAX x 1536 bytes
+static bool hdd_read(int shelf, uint32_t off, uint8_t *dst, uint32_t n) { const shelf_ent_t *e = shelf_get(shelf); return e && hdcache_read(e->crc, e->size, e->path, off, dst, n); }
+static bool hdd_write(int shelf, uint32_t off, const uint8_t *src) { const shelf_ent_t *e = shelf_get(shelf); return e && hdcache_write(e->crc, e->size, e->path, off, src); }
+static int shelf_of_image(uint32_t id) { return shelf_find_image(id); }
 static bool wb_flush(int s) {
     if (wb[s].shelf < 0 || !wb[s].dirty) return true;
     led_note_disk();
-    bool ok = shelf_write(wb[s].shelf, wb[s].base, WB_DATA(s), 4096);
+    bool ok = hdd_write(wb[s].shelf, wb[s].base, WB_DATA(s));
     if (ok) wb[s].dirty = false;
     return ok;
 }
@@ -224,14 +228,13 @@ static int wb_get(int shelf, uint32_t base) {              // slot holding that 
     int victim = 0;
     for (int i = 1; i < WB_SLOTS; i++) if (wb[i].shelf < 0 || (wb[victim].shelf >= 0 && wb[i].used < wb[victim].used)) victim = i;
     if (!wb_flush(victim)) return -1;
-    if (!shelf_read(shelf, base, WB_DATA(victim), 4096)) { wb[victim].shelf = -1; return -1; }
+    if (!hdd_read(shelf, base, WB_DATA(victim), 4096)) { wb[victim].shelf = -1; return -1; }
     wb[victim].shelf = shelf; wb[victim].base = base; wb[victim].dirty = false;
     return victim;
 }
-static void hdd_mark(int d, uint32_t block) {
-    int h = drv[d].hslot; if (h < 0 || block >= HDD_BLOCKS) return;
-    HDD_DIRTY(h)[block >> 5] |= 1u << (block & 31);
-    if (drv[d].shelf >= 0) shelf_set_dirty(drv[d].shelf, true);
+static void hdd_mark(int d, uint32_t block) {   // the catalog's persisted flag only: the granule's dirty bit lives in its line's tag (hdcache.c)
+    (void)block;
+    if (drv[d].hslot >= 0 && drv[d].shelf >= 0) shelf_set_dirty(drv[d].shelf, true);
 }
 
 // ---- configuration ----------------------------------------------------------------------------
@@ -256,7 +259,7 @@ static void load_image(int d) {
     changed_bits |= (uint8_t)(1 << d);
     if (d >= FD_INT && x->kind == VK_HDD) {
         wb_drop(x->shelf);
-        if (!e || e->type != IMG_HDD || e->size > HDD_MAX_BYTES || hslot_alloc(d) < 0) { x->shelf = -1; x->size = 0; return; }
+        if (!e || e->type != IMG_HDD || !(e->flags & SHELF_LINES) || hslot_alloc(d) < 0) { x->shelf = -1; x->size = 0; return; }
         x->size = e->size; return;
     }
     x->img = NULL; x->size = 0;
@@ -291,6 +294,14 @@ int fdc_unit_by_name(const char *s) {
     return -1;
 }
 const char *fdc_unit_name(int d) { static const char *n[FD_UNITS] = { "A", "B", "V1", "V2", "V3", "V4", "V5", "V6" }; return d >= 0 && d < FD_UNITS ? n[d] : "?"; }
+// For the MSX-side SD card API (sdapi.c): kind VK_FDD / VK_HDD; state 0 empty, 1 image (shelf), 2 the machine's own drive, 3 switched off
+bool fdc_unit_info(int d, int *kind, int *state, int *shelf) {
+    if (d < 0 || d >= FD_UNITS || (d >= FD_INT && !is_row(d))) return false;
+    *kind = d < FD_INT ? VK_FDD : drv[d].kind; *shelf = drv[d].shelf;
+    if (d < FD_INT && drv[d].mode != FD_VIRTUAL) *state = drv[d].mode == FD_PHYSICAL ? 2 : 3;
+    else *state = drv[d].shelf >= 0 ? 1 : 0;
+    return true;
+}
 void fdc_init(void) {
     wb_flush_all();
     for (int u = 0; u < FDD_POOL; u++) unit_owner[u] = -1;
@@ -334,7 +345,7 @@ bool fdc_mount(int d, int idx, bool wp, char *err, size_t n) {
     if (!e) { snprintf(err, n, "no such cache entry"); return false; }
     if (hdd) {
         if (e->type != IMG_HDD) { snprintf(err, n, "not a hard disk image"); return false; }
-        if (e->size > HDD_MAX_BYTES || e->size < 4096 || (e->size & 511)) { snprintf(err, n, "unsupported image size %lu (whole sectors, %u MB at most)", (unsigned long)e->size, (unsigned)(HDD_MAX_BYTES >> 20)); return false; }
+        if (!(e->flags & SHELF_LINES) || e->size < 4096 || (e->size & 511)) { snprintf(err, n, "unsupported image size %lu (whole sectors)", (unsigned long)e->size); return false; }
     } else {
         if (e->type != IMG_DISK) { snprintf(err, n, "not a floppy image"); return false; }
         if (e->size != 737280 && e->size != 368640) { snprintf(err, n, "unsupported image size %lu (720 KB / 360 KB raw)", (unsigned long)e->size); return false; }
@@ -393,7 +404,7 @@ uint8_t fdc_vd_read(int row, uint32_t sector, uint8_t *buf) {
     if (drv[d].kind == VK_FDD) { if (!drv[d].img) return 2; memcpy(buf, drv[d].img + sector * 512, 512); return 0; }
     uint32_t off = sector * 512, base = off & ~4095u; int s = wb_find(drv[d].shelf, base);
     if (s >= 0) { memcpy(buf, WB_DATA(s) + (off - base), 512); return 0; }
-    return shelf_read(drv[d].shelf, off, buf, 512) ? 0 : 10;
+    return hdd_read(drv[d].shelf, off, buf, 512) ? 0 : 10;
 }
 uint8_t fdc_vd_write(int row, uint32_t sector, const uint8_t *buf) {
     if (!fdc_ready) return 2;
@@ -425,8 +436,8 @@ bool fdc_uses_shelf(int shelf_idx) { if (!fdc_ready) return false; for (int d = 
 bool fdc_has_dirty(void) {
     if (!fdc_ready) return false;
     for (int u = 0; u < FDD_POOL; u++) for (int w = 0; w < FD_SECTORS / 32; w++) if (dirty_bits[u][w]) return true;
-    for (int h = 0; h < HDD_MAX; h++) for (uint32_t w = 0; w < HDD_BLOCKS / 32; w++) if (HDD_DIRTY(h)[w]) return true;
-    return false;
+    for (int s = 0; s < WB_SLOTS; s++) if (wb[s].shelf >= 0 && wb[s].dirty) return true;
+    return hdcache_any_dirty();
 }
 void fdc_mark_dirty_sector(int shelf_idx, uint32_t sector) {   // the card write failed on the ESP: try again later
     if (!fdc_ready) return;
@@ -434,14 +445,14 @@ void fdc_mark_dirty_sector(int shelf_idx, uint32_t sector) {   // the card write
 }
 void fdc_mark_dirty_block(int shelf_idx, uint32_t block) {
     if (!fdc_ready) return;
-    for (int d = FD_INT; d < FD_UNITS; d++) if (drv[d].shelf == shelf_idx && drv[d].hslot >= 0) hdd_mark(d, block);
+    for (int d = FD_INT; d < FD_UNITS; d++) if (drv[d].shelf == shelf_idx && drv[d].hslot >= 0) { hdd_mark(d, block); const shelf_ent_t *e = shelf_get(shelf_idx); if (e) hdcache_mark_dirty(e->crc, block); }
 }
 bool fdc_shelf_clean(int shelf_idx) {                          // no unsynced sectors left for this image?
     if (!fdc_ready) return true;
     for (int d = 0; d < FD_UNITS; d++) {
         if (drv[d].shelf != shelf_idx) continue;
         if (drv[d].unit >= 0) for (int w = 0; w < FD_SECTORS / 32; w++) if (dirty_bits[drv[d].unit][w]) return false;
-        if (drv[d].hslot >= 0) { for (int s = 0; s < WB_SLOTS; s++) if (wb[s].shelf == shelf_idx && wb[s].dirty) return false; for (uint32_t w = 0; w < HDD_BLOCKS / 32; w++) if (HDD_DIRTY(drv[d].hslot)[w]) return false; }
+        if (drv[d].hslot >= 0) { for (int s = 0; s < WB_SLOTS; s++) if (wb[s].shelf == shelf_idx && wb[s].dirty) return false; { const shelf_ent_t *e = shelf_get(shelf_idx); if (e && hdcache_image_dirty(e->crc)) return false; } }
     }
     return true;
 }
@@ -467,19 +478,8 @@ int fdc_take_dirty(uint8_t *out, int max) {
 // One dirty hard disk block as { u8 shelf, u8 pad[3], u32 block, u8 data[4096] } (the flash copy, flushed first).
 int fdc_take_hdd_dirty(uint8_t *out) {
     if (!fdc_ready) return 0;
-    for (int d = FD_INT; d < FD_UNITS; d++) {
-        int h = drv[d].hslot; if (h < 0) continue;
-        if (drv[d].shelf < 0) { memset(HDD_DIRTY(h), 0, HDD_BLOCKS / 8); continue; }
-        for (uint32_t b = 0; b < HDD_BLOCKS; b++) {
-            if (!(HDD_DIRTY(h)[b >> 5] >> (b & 31) & 1)) continue;
-            int s = wb_find(drv[d].shelf, b * 4096); if (s >= 0 && !wb_flush(s)) return 0;
-            HDD_DIRTY(h)[b >> 5] &= ~(1u << (b & 31));
-            out[0] = (uint8_t)drv[d].shelf; out[1] = out[2] = out[3] = 0; memcpy(out + 4, &b, 4);
-            if (!shelf_read(drv[d].shelf, b * 4096, out + 8, 4096)) return 0;
-            return 1;
-        }
-    }
-    return 0;
+    wb_flush_all();                                  // the line holds what the ESP32 copies back
+    return hdcache_take_dirty(out, shelf_of_image);
 }
 // How many internal drives are wired in: the disk ROM's own boot test, done once at MSX start with the
 // Z80 stopped and the disk ROM cell in page 1 (msx.c). Per hardware drive: select it (motor off, as

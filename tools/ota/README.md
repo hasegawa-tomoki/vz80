@@ -11,7 +11,7 @@ python3 tools/ota/vz80ota.py <ip addr> rp  firmware/rp2350/build/vz80.uf2   # RP
 python3 tools/ota/vz80ota.py <ip addr> esp firmware/esp32c3/build/vz80-esp.bin   # ESP32 だけ（/api/esp-fw）
 ```
 
-`<ip addr>`はvz80のIPアドレス。
+`<ip addr>`はVZ80のIPアドレス。
 
 ## 動作
 
@@ -19,6 +19,6 @@ python3 tools/ota/vz80ota.py <ip addr> esp firmware/esp32c3/build/vz80-esp.bin  
 - **rp**: RP2350だけをスロットBに書いて再起動します。
 - **esp**: ESP32だけをOTAスロットに書いて再起動します。
 
-RP2350の新しい版は「テスト起動」で起動し、20秒問題なく動けば自動で確定（スロットAにコピー）、起動に失敗すれば元の版に戻ります。ESP32も同様に、起動後に確定するまではロールバックの対象です。Web UIの「昇格」「元に戻す」で手動でも操作できます。
+RP2350の新しい版は「テスト起動」で起動し、20秒問題なく動けば自動で確定（スロットAにコピー）、起動に失敗すれば元の版に戻ります。ESP32も同様に、起動後に確定するまではロールバックの対象です。Web UIの「この版に確定」「元に戻す」で手動でも操作できます。
 
 RP2350を更新するとMSXは再起動します。

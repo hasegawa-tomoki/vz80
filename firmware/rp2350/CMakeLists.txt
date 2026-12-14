@@ -21,6 +21,7 @@ add_executable(vz80
   src/crash.c
   src/flashfar.c
   src/vzdisk.c
+  src/sdapi.c
   src/console.c
   src/led.c
   src/psram.c
@@ -34,6 +35,7 @@ add_executable(vz80
   src/shelf.c
   src/cart.c
   src/fdc.c
+  src/hdcache.c
   src/msx.c
   src/vdp.c src/vdpcmd.c
   src/kbd.c
@@ -41,6 +43,9 @@ add_executable(vz80
   src/settings.c
   src/slot.c
   src/audio.c
+  src/scc.c
+  src/fm.c
+  src/third_party/emu2413/emu2413.c
 )
 # The Z80 core runs on a local copy of its state; let GCC scalarise that struct into registers.
 pico_generate_pio_header(vz80 ${CMAKE_CURRENT_LIST_DIR}/src/ws2812.pio)
@@ -53,6 +58,7 @@ target_compile_definitions(vz80 PRIVATE
   PICO_STDIO_USB_CONNECT_WAIT_TIMEOUT_MS=0
 )
 target_compile_options(vz80 PRIVATE -Wall -Wextra -Wno-unused-parameter)
+set_source_files_properties(src/third_party/emu2413/emu2413.c PROPERTIES COMPILE_OPTIONS "-w;-O3")   # third-party (MIT): no warnings from it. -O3: 16-18 % less time per sample than -O2 for 5.8 KB of RAM, same output (opllbench, 2026-12-09)
 target_link_libraries(vz80
   pico_stdlib pico_unique_id pico_multicore
   hardware_pio hardware_dma hardware_flash hardware_xip_cache hardware_clocks hardware_adc hardware_uart

@@ -109,6 +109,15 @@ void bus_drain(void) {
     sleep_us(2);   // last word's trailing edge
 }
 
+// Wait until every posted transfer has run to its end on the bus: the FIFO of bus_ctrl is empty and the SM is back
+// at its `pull` (the last word's strobes are up). bus_drain only waits for the FIFOs; this returns at the trailing edge.
+void __not_in_flash_func(bus_wait_done)(void) {
+    if (faulted) return;
+    for (uint32_t i = 0; i < SPIN_LIMIT; i++)
+        if (pio_sm_is_tx_fifo_empty(PIO_CTRL, sm_ctrl) && pio_sm_get_pc(PIO_CTRL, sm_ctrl) == off_ctrl) return;
+    fault();
+}
+
 bool bus_faulted(void) { return faulted; }
 void bus_clear_fault(void) { faulted = false; }
 bool bus_enabled(void) { return enabled; }
@@ -152,7 +161,8 @@ static void engine_reset(void) {
 
 void bus_init(void) {
     pio_set_gpio_base(PIO_CTRL, 0);
-    pio_set_gpio_base(PIO_DATA, PIO_DATA_GPIOBASE);
+    if (pio_set_gpio_base(PIO_DATA, PIO_DATA_GPIOBASE) != PICO_OK && pio_get_gpio_base(PIO_DATA) != PIO_DATA_GPIOBASE)
+        printf("bus_init: PIO1 gpio base is %u, not %u: a program was loaded before bus_init (bus pins will be wrong)\n", pio_get_gpio_base(PIO_DATA), PIO_DATA_GPIOBASE);
     pio_set_gpio_base(PIO_CAP, 0);
     off_ctrl = pio_add_program(PIO_CTRL, &bus_ctrl_program);
     off_addr = pio_add_program(PIO_CTRL, &bus_addr_program);

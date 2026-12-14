@@ -15,24 +15,38 @@
 #include "hardware/structs/watchdog.h"
 #include "hardware/timer.h"
 #include "settings.h"
+#include "fm.h"
 #include "psram.h"
 #include "cart.h"
 #include "fdc.h"
+#include "shelf.h"
+#include "audio.h"
 
 z80_t cpu;
 msx_state_t msx;
 uint8_t msx_ram[65536];
 // Mapper segments 0-3 are the SRAM shadow above; 4..63 (optional expansion, see settings.ram_kb) sit in PSRAM.
 static inline uint8_t *seg_ptr(unsigned seg) { return seg < 4 ? msx_ram + seg * 0x4000 : (uint8_t *)PSRAM_BASE + (seg - 4) * 0x4000; }
+uint8_t *msx_ram_block8(unsigned k) { unsigned nblk = (settings.ram_kb ? settings.ram_kb : 64) * 1024 / 0x2000; k %= nblk; return seg_ptr(k >> 1) + (k & 1) * 0x2000; }
 uint8_t *msx_rd[256], *msx_wr[256];
 
 // ---- machine description ----------------------------------------------------------------
 enum { K_BUS, K_RAM, K_ROM, K_CART, K_FF };   // K_FF: reads as an empty slot (FFh), writes ignored
 static const uint8_t ff_page[256] __attribute__((aligned(4))) = { [0 ... 255] = 0xFF };   // open bus inside a virtual cartridge
 typedef struct { uint8_t kind; uint8_t *backing; uint16_t line0; } region_t;   // per (pslot, sslot, 16K page)
-static const uint8_t expanded[4] = { 1, 0, 0, 1 };
+// Slot expansion: phys_exp = the machine (HB-F1XDJ: slots 0 and 3); expanded = what the Z80 sees, set at every start.
+// settings.slot_exp (bits 1 / 2) expands cartridge slot 1 / 2 virtually: p-0 stays the real cartridge connector (or a
+// virtual cartridge mounted over it), p-1..p-3 are empty cells for virtual cartridges, and vz80 emulates that slot's
+// secondary slot register itself (nothing is written to FFFFh on the bus: the connector has no such register, 2026-11-12).
+static const uint8_t phys_exp[4] = { 1, 0, 0, 1 };
+static uint8_t expanded[4] = { 1, 0, 0, 1 }, virt_exp[4];
+static inline bool exp_bus(int p) { return expanded[p] && !virt_exp[p]; }   // the machine's own secondary slot register
 
-static uint8_t rom_main[0x8000], rom_sub[0x4000], rom_kanji[0x8000], rom_disk[0x4000], rom_fm[0x4000];
+static uint8_t rom_main[0x8000], rom_sub[0x4000], rom_disk[0x4000];
+// The kanji driver and FM-BASIC shadows live in PSRAM (PSRAM_ROMS): 48 KB of SRAM went to the YM2413 emulation (2026-12-08).
+// Both are code that runs now and then, and virtual cartridges run from PSRAM all the time.
+#define rom_kanji ((uint8_t *)PSRAM_ROMS)
+#define rom_fm    ((uint8_t *)(PSRAM_ROMS + 0x8000u))
 #define ROM_LINES (( 0x8000 + 0x4000 + 0x8000 + 0x4000 + 0x4000) / 256)
 static uint32_t rom_valid[(ROM_LINES + 31) / 32];
 static region_t region[4][4][4], model[4][4][4];   // model: as described, before any virtual cartridge
@@ -40,6 +54,11 @@ static region_t region[4][4][4], model[4][4][4];   // model: as described, befor
 static void describe_machine(void) {
     // default everything to the bus
     for (int p = 0; p < 4; p++) for (int s = 0; s < 4; s++) for (int pg = 0; pg < 4; pg++) region[p][s][pg] = (region_t){ K_BUS, NULL, 0 };
+    for (int p = 0; p < 4; p++) {
+        virt_exp[p] = (uint8_t)(!phys_exp[p] && (p == 1 || p == 2) && (settings.slot_exp >> p & 1));
+        expanded[p] = (uint8_t)(phys_exp[p] || virt_exp[p]);
+        if (virt_exp[p]) for (int s = 1; s < 4; s++) for (int pg = 0; pg < 4; pg++) region[p][s][pg] = (region_t){ K_FF, NULL, 0 };   // empty cells behind the connector
+    }
     uint16_t line = 0;
     #define ROM(p, s, pg, buf, off) do { region[p][s][pg] = (region_t){ K_ROM, (buf) + (off), line }; line += 64; } while (0)
     ROM(0, 0, 0, rom_main, 0x0000); ROM(0, 0, 1, rom_main, 0x4000);              // MAIN ROM 0000-7FFF
@@ -49,14 +68,94 @@ static void describe_machine(void) {
     ROM(3, 3, 1, rom_fm, 0x0000);                                              // FM-BASIC 4000-7FFF
     #undef ROM
     for (int pg = 0; pg < 4; pg++) region[3][0][pg] = (region_t){ K_RAM, NULL, 0 };   // mapper RAM
+    // turboR: the Sony MSX-JE (slot 0-3) has no place next to a turboR BIOS with its own Kanji driver: read as an empty slot
+    if (settings.machine == 1) for (int pg = 0; pg < 4; pg++) region[0][3][pg] = (region_t){ K_FF, NULL, 0 };
+    // turboR firmware set (rom firm): slot 3-3 becomes the Panasonic-mapper firmware, so the HB-F1XDJ's FM-BASIC there is hidden
+    if (settings.machine == 1 && settings.rom_ovr[3]) region[3][3][1] = (region_t){ K_FF, NULL, 0 };
     memcpy(model, region, sizeof model);
     memset(rom_valid, 0, sizeof rom_valid);
 }
+static inline void lines_set(uint16_t line0, unsigned n) { for (unsigned l = line0; l < line0 + n; l++) rom_valid[l >> 5] |= 1u << (l & 31); }
 
+// ---- built-in ROM overrides ---------------------------------------------------------------------
+// settings.rom_ovr[role] names a cache entry whose bytes replace what the machine's ROM would give in
+// that cell (the lines are marked valid, so the prefetch and the first-touch fill never go to the bus).
+// Used for a turboR BIOS set on the HB-F1XDJ; the files must have exactly the cell's size.
+enum { OVR_MAIN, OVR_SUB, OVR_KANJI, OVR_FIRM, OVR_N };
+static const char *const ovr_name[OVR_N] = { "main", "sub", "kanji", "firm" };
+// The turboR firmware ROM (one dump of the whole chip, FS-A1GT 4 MB / FS-A1ST 2 MB; openMSX Panasonic_FS-A1ST/GT.xml,
+// MAME msxtr.cpp): the built-in ROMs are 8 KB blocks of it, the rest is the slot 3-3 MegaROM (Cockpit, MSX-JE, MSX-View).
+#define FIRM_MAIN    0x50000u   // blocks 40-43: BIOS + BASIC (32 KB)
+#define FIRM_SUB     0x70000u   // blocks 56-57: SUB ROM (16 KB)
+#define FIRM_KANJI   0x74000u   // blocks 58-61: Kanji driver / BASIC (32 KB)
+#define FIRM_TITLE   0x48000u   // blocks 36-37: title ROM (the boot logo), slot 0-3 page 1
+#define FIRM_MUSIC   0x7C000u   // blocks 62-63: MSX-MUSIC ROM, slot 0-2 page 1
+#define FIRM_MIN     0x80000u   // at least up to the end of those blocks
+static int firm_idx(void) {   // shelf entry of a usable firmware ROM, -1 if none
+    if (!settings.rom_ovr[OVR_FIRM]) return -1;
+    int idx = (int)settings.rom_ovr[OVR_FIRM] - 1; const shelf_ent_t *e = shelf_get(idx);
+    return e && e->type != IMG_DISK && e->type != IMG_HDD && e->size >= FIRM_MIN ? idx : -1;
+}
+static uint8_t rom_ovr_live;   // bit n: role n applied at the last start
+static void rom_override_apply(void) {
+    rom_ovr_live = 0;
+    if (settings.machine != 1) return;   // the turboR BIOS set only makes sense with the turboR ports (E4h.., F4h, 0-3): in MSX2 mode it looped at RST 38h (2026-11-10)
+    int firm = firm_idx();
+    if (settings.rom_ovr[OVR_FIRM] && firm < 0) printf("rom firm: cache entry %d missing or shorter than %lu bytes\n", (int)settings.rom_ovr[OVR_FIRM] - 1, (unsigned long)FIRM_MIN);
+    for (int role = 0; role < OVR_FIRM; role++) {
+        uint8_t *buf = role == OVR_MAIN ? rom_main : role == OVR_SUB ? rom_sub : rom_kanji;
+        uint32_t size = role == OVR_SUB ? sizeof rom_sub : sizeof rom_main, off = 0;
+        uint16_t line0 = role == OVR_MAIN ? model[0][0][0].line0 : role == OVR_SUB ? model[3][1][0].line0 : model[3][1][1].line0;
+        int idx = (int)settings.rom_ovr[role] - 1;
+        if (firm >= 0) { idx = firm; off = role == OVR_MAIN ? FIRM_MAIN : role == OVR_SUB ? FIRM_SUB : FIRM_KANJI; }   // the firmware ROM wins over single files: a block of it
+        else if (settings.rom_ovr[role]) {
+            const shelf_ent_t *e = shelf_get(idx);
+            if (!e || e->type == IMG_DISK || e->type == IMG_HDD) { printf("rom %s: cache entry %d missing\n", ovr_name[role], idx); continue; }
+            if (e->size != size) { printf("rom %s: %s is %lu bytes, the cell takes %lu\n", ovr_name[role], e->path, (unsigned long)e->size, (unsigned long)size); continue; }
+        } else continue;
+        if (!shelf_read(idx, off, buf, size)) { printf("rom %s: cache read failed\n", ovr_name[role]); continue; }
+        lines_set(line0, size / 256); rom_ovr_live |= (uint8_t)(1 << role);
+    }
+    if (firm >= 0) rom_ovr_live |= 1 << OVR_FIRM;
+}
+static bool rom_overridden(const uint8_t *backing) {
+    return ((rom_ovr_live & 1) && backing >= rom_main && backing < rom_main + sizeof rom_main)
+        || ((rom_ovr_live & 2) && backing >= rom_sub && backing < rom_sub + sizeof rom_sub)
+        || ((rom_ovr_live & 4) && backing >= rom_kanji && backing < rom_kanji + 0x8000u);
+}
+bool msx_rom_ovr_uses_shelf(int i) { for (int r = 0; r < OVR_N; r++) if (settings.rom_ovr[r] && (int)settings.rom_ovr[r] - 1 == i) return true; return false; }
+void msx_rom_ovr_shelf_deleted(int i) {
+    bool ch = false;
+    for (int r = 0; r < OVR_N; r++) { uint32_t v = settings.rom_ovr[r]; if (!v) continue; if ((int)v - 1 == i) { settings.rom_ovr[r] = 0; ch = true; } else if ((int)v - 1 > i) { settings.rom_ovr[r] = v - 1; ch = true; } }
+    if (ch) settings_save();
+}
+void msx_rom_ovr_json(void) {
+    printf("{\"machine\":%lu,\"live_machine\":%u", (unsigned long)settings.machine, msx.machine);
+    for (int r = 0; r < OVR_N; r++) {
+        int idx = (int)settings.rom_ovr[r] - 1; const shelf_ent_t *e = idx >= 0 ? shelf_get(idx) : NULL;
+        printf(",\"%s\":{\"shelf\":%d,\"path\":\"%s\",\"live\":%s}", ovr_name[r], idx, e ? e->path : "", (rom_ovr_live >> r) & 1 ? "true" : "false");
+    }
+    printf("}\n");
+}
+
+// turboR: the Panasonic switched I/O device 08h (ports 40h-4Fh after writing 08h to 40h). The FS-A1ST/GT firmware selects it
+// at boot and reads port 41h: bit 7 = the front "内蔵ソフト" switch (0 = on, settings.firmsw), bit 0 = its own turbo flag
+// (written back as 0 = on), bit 2 = 1 (no 5.37 MHz turbo here). Other ports read FFh. (openMSX MSXMatsushita, 2026-11-12)
+static bool tr_sw_sel, tr_sw_turbo;
 static inline int pslot_of(int pg) { return (msx.ppi_a8 >> (pg * 2)) & 3; }
 static inline int sslot_of(int p, int pg) { return expanded[p] ? (msx.sec[p] >> (pg * 2)) & 3 : 0; }
 static inline const region_t *region_of(uint16_t a) { int pg = a >> 14, p = pslot_of(pg); return &region[p][sslot_of(p, pg)][pg]; }
 static inline bool line_valid(const region_t *r, uint16_t a) { unsigned l = r->line0 + ((a & 0x3FFF) >> 8); return rom_valid[l >> 5] >> (l & 31) & 1; }
+// The machine's own MSX version (BIOS 002Dh: 0 MSX1, 1 MSX2, 2 MSX2+, 3 turboR), read from the BIOS shadow once that line has
+// been fetched and while no override replaces it; remembered in the settings so the Web UI can name the real machine in
+// turboR mode too. Returns 002Dh + 1, 0 = not seen yet (jstatus "msxver", 2026-11-10).
+uint32_t msx_version_seen(void) {
+    if (settings.machine != 1 && !(rom_ovr_live & 1) && model[0][0][0].kind == K_ROM && model[0][0][0].backing == rom_main && line_valid(&model[0][0][0], 0x002D)) {
+        uint32_t v = (uint32_t)rom_main[0x2D] + 1;
+        if (v <= 4 && settings.msx_ver_seen != v) { settings.msx_ver_seen = v; settings_save(); }
+    }
+    return settings.msx_ver_seen;
+}
 static inline void line_set(const region_t *r, uint16_t a) { unsigned l = r->line0 + ((a & 0x3FFF) >> 8); rom_valid[l >> 5] |= 1u << (l & 31); }
 
 // Rebuild the 256-entry page tables from the slot state.
@@ -80,7 +179,7 @@ static void remap(void) {
 }
 
 // ---- FDC access trace (7FF8-7FFF, the WD2793 interface inside the disk ROM page) ------------
-#define FDTRACE_N 1024
+#define FDTRACE_N 512    // was 1024: room for the SRAM audio ring, 2026-11-08
 static uint32_t fdtrace[FDTRACE_N][2];   // [0] time_us, [1] = addr | val<<16 | rd<<24 | (pc>>? no: pc low 7 bits<<25)
 static uint32_t fdtrace_i;
 static uint32_t fd_polls, fd_data;   // 7FFF polls and 7FFB data bytes since the last other access (summarised)
@@ -100,8 +199,8 @@ static inline void fdtrace_add(uint16_t a, uint8_t v, bool rd) {
 void msx_romhex(const char *name, uint32_t off, uint32_t len) {
     const uint8_t *r = NULL; uint32_t size = 0;
     if (!strcmp(name, "main")) { r = rom_main; size = sizeof rom_main; } else if (!strcmp(name, "sub")) { r = rom_sub; size = sizeof rom_sub; }
-    else if (!strcmp(name, "kanji")) { r = rom_kanji; size = sizeof rom_kanji; } else if (!strcmp(name, "disk")) { r = rom_disk; size = sizeof rom_disk; }
-    else if (!strcmp(name, "fm")) { r = rom_fm; size = sizeof rom_fm; }
+    else if (!strcmp(name, "kanji")) { r = rom_kanji; size = 0x8000u; } else if (!strcmp(name, "disk")) { r = rom_disk; size = sizeof rom_disk; }
+    else if (!strcmp(name, "fm")) { r = rom_fm; size = 0x4000u; }
     if (!r) { printf("err main|sub|kanji|disk|fm\n"); return; }
     if (off >= size) { printf("err offset\n"); return; }
     if (off + len > size) len = size - off;
@@ -151,7 +250,7 @@ uint8_t __not_in_flash_func(msx_fetch_slow)(uint16_t a) { return slow_read(a, tr
 void __not_in_flash_func(msx_wr_slow)(uint16_t a, uint8_t v) {
     if (a >= 0xFF00) {
         int p = pslot_of(3);
-        if (a == 0xFFFF && expanded[p]) { msx.sec[p] = v; bus_mem_write(a, v); remap(); return; }
+        if (a == 0xFFFF && expanded[p]) { msx.sec[p] = v; if (!virt_exp[p]) bus_mem_write(a, v); remap(); return; }
         const region_t *r = &region[p][sslot_of(p, 3)][3];
         if (r->kind == K_RAM) { seg_ptr(msx.mapper[3])[a & 0x3FFF] = v; return; }
     }
@@ -164,11 +263,16 @@ void __not_in_flash_func(msx_wr_slow)(uint16_t a, uint8_t v) {
 // Virtual cartridge in slot cell (p, s): pages in `mask` come from cart.c, the rest is what the model says.
 void msx_set_cart_pages(int p, int s, uint8_t mask) {
     if (p < 0 || p > 3 || s < 0 || s > 3) return;
-    for (int pg = 0; pg < 4; pg++) region[p][s][pg] = (mask >> pg) & 1 ? (region_t){ K_CART, NULL, 0 } : model[p][s][pg];
+    // turboR: 0-3 is the title ROM cell (page 1); the HB-F1XDJ's MSX-JE behind it stays hidden on the other pages
+    for (int pg = 0; pg < 4; pg++) region[p][s][pg] = (mask >> pg) & 1 ? (region_t){ K_CART, NULL, 0 } : (settings.machine == 1 && p == 0 && s == 3) ? (region_t){ K_FF, NULL, 0 } : model[p][s][pg];
     remap();
 }
 bool msx_running(void) { return msx.running; }
-bool msx_slot_expanded(int p) { return p >= 0 && p <= 3 && expanded[p]; }
+// Expanded as far as mounting is concerned: the machine's own expanded slots plus the virtually expanded ones in the
+// settings (a change applies to the Z80 at the next start, but cells can be mounted / ejected right away).
+bool msx_slot_expanded(int p) { return p >= 0 && p <= 3 && (phys_exp[p] || ((p == 1 || p == 2) && (settings.slot_exp >> p & 1))); }
+bool msx_slot_virt_expanded(int p) { return msx_slot_expanded(p) && !phys_exp[p]; }
+bool msx_slot_exp_restart_needed(void) { for (int p = 1; p <= 2; p++) if ((virt_exp[p] != 0) != msx_slot_virt_expanded(p)) return true; return false; }   // settings.slot_exp changed since the start
 uint8_t msx_disk_rom_slotid(void) {
     for (int p = 0; p < 4; p++) for (int s = 0; s < 4; s++) if (model[p][s][1].kind == K_ROM && model[p][s][1].backing == rom_disk) return expanded[p] ? (uint8_t)(0x80 | p | (s << 2)) : (uint8_t)p;
     return 0xFF;
@@ -176,7 +280,7 @@ uint8_t msx_disk_rom_slotid(void) {
 void msx_restart(void) { msx_stop(); msx.started = false; msx_resume(); }
 
 // ---- I/O trace ring ------------------------------------------------------------------------
-#define IOTRACE_N 2048
+#define IOTRACE_N 512    // was 2048: SRAM ran out (copy-to-RAM image), 2026-11-07; 512 since the audio ring moved to SRAM
 static uint32_t iotrace[IOTRACE_N][2];   // [0] = time_us, [1] = port | value<<8 | rd<<16 | (pc<<17 & ...)
 static uint32_t iotrace_i; static bool iotrace_frozen, iotrace_freeze_en; static uint32_t iotrace_rep;
 static uint32_t iotrace_skip_mask;   // bit n set: do not record port 0x98+n (n < 32)
@@ -216,6 +320,133 @@ void msx_iotrace_dump(unsigned n, unsigned skip) {
     }
 }
 
+// ---- turboR layer -----------------------------------------------------------------------------
+// With settings.machine == 1 the ports the HB-F1XDJ has nothing on are answered here instead of the
+// bus: the S1990 system controller (E4h index / E5h data: register 6 = CPU select and DRAM mode, as
+// CHGCPU/GETCPU use it; the "DRAM mode" needs nothing from us, the BIOS cells are in SRAM already),
+// the 16-bit free-running timer at E6h/E7h (3579545 / 14 Hz, a write to E6h clears it), the PCM
+// ports A4h/A5h (DAC byte and the 15.75 kHz sample flag; the sound itself is for the 2.0 board's
+// audio output, later) and the pause/LED register A7h.
+#define TR_TIMER_HZ 255682u
+static struct { uint8_t idx, cpu, pcm_status, pcm_dac; uint64_t timer0; uint32_t pcm_ref_us; } tr;
+// MSX-MIDI timer of the FS-A1GT: 8253 counter 2 (EEh, control word EFh; clock 4 MHz) sets an interrupt latch on every
+// period. The latch reads back as DSR (E9h bit 7), a write to EAh clears it, and the 8251's DTR (command bit 1) lets it
+// reach /INT. The GT's FM BASIC paces PLAY with it (hook H.MDTM, FF93h) instead of the vertical blank: without the
+// timer its music queue never moved (PLAY returned Ok in silence, a longer string waited for ever, 2026-12-08).
+// Only the timer is here: the UART sends into nothing and never receives.
+static struct { uint8_t cmd, rw, lsb; bool want_mode, second, run, flag; uint16_t count; uint32_t period_us, next_us; } midi;
+static void midi_reset(void) { memset(&midi, 0, sizeof midi); midi.want_mode = true; }
+static void midi_wr(uint8_t p, uint8_t v) {
+    switch (p) {
+        case 0xE9:                                               // 8251: one mode byte after a reset, then commands
+            if (midi.want_mode) { midi.want_mode = false; break; }
+            if (v & 0x40) { midi.want_mode = true; midi.cmd = 0; break; }   // internal reset
+            midi.cmd = v; break;
+        case 0xEA: case 0xEB: midi.flag = false; break;          // timer interrupt latch reset
+        case 0xEF:
+            if ((v >> 6) != 2) break;                            // counters 0 / 1: baud rate, not modelled
+            if (!(v & 0x30)) break;                              // counter latch command
+            midi.rw = (v >> 4) & 3; midi.second = false; midi.run = false; break;
+        case 0xEE: {
+            if (midi.rw == 3 && !midi.second) { midi.lsb = v; midi.second = true; break; }
+            uint32_t n = midi.rw == 1 ? v : midi.rw == 2 ? (uint32_t)v << 8 : (uint32_t)v << 8 | midi.lsb;
+            midi.second = false; if (!n) n = 0x10000;
+            midi.count = (uint16_t)n; midi.period_us = (n + 2) / 4; if (midi.period_us < 200) midi.period_us = 200;   // 4 MHz clock; floor: no interrupt storm from an odd value
+            midi.next_us = time_us_32() + midi.period_us; midi.run = true; break;
+        }
+        default: break;
+    }
+}
+static inline bool midi_irq(void) {
+    if (!midi.run) return false;
+    uint32_t now = time_us_32();
+    if ((int32_t)(now - midi.next_us) >= 0) {
+        midi.flag = true; midi.next_us += midi.period_us;
+        if ((int32_t)(now - midi.next_us) >= 0) midi.next_us = now + midi.period_us;   // fell behind (stopped CPU): no burst
+    }
+    if (midi.flag && (midi.cmd & 0x02)) { return true; }
+    return false;
+}
+// Port F4h: the MSX2+/turboR boot-flag latch. The BIOS reads it first thing: bit 7 set = warm boot (skip the RAM
+// search, the hook table, the logo); it then writes 80h. The HB-F1XDJ has nothing at F4h, so the bus read FFh and a
+// turboR BIOS went the warm way into an FFh hook table (RST 38h loop, 2026-11-10). tr_f4 is declared above (tr_reset).
+static uint8_t tr_f4;   // (declared here too for tr_reset; see the comment below)
+// Every reset is a cold boot here: with the latch kept (80h, as on the real machine) the BIOS's warm path ended in
+// the RST 38h loop again (04:14) - something it expects to survive a reset does not in this setup (not analysed).
+// Boot logo hold (turboR mode). When the title ROM has drawn the logo and returned, the SUB ROM (in Z80 mode)
+// spins an empty loop (3 x 65536 rounds of DEC HL / LD A,L / OR H / JR NZ, DJNZ around it: 5.1 M T-states,
+// 1.65 s on the real machine) before the screen is cleared. At speed Max that loop is over at once and the
+// logo is gone before it can be seen. So after a switch from the R800 back to the Z80 (there are two before
+// the loop: counting switches does not find it) msx_service looks for that loop under the program
+// counter, and paces at 3.58 MHz for as long as the CPU stays in it. Once per reset.
+#define LOGO_SEEK_T 8000000u   // how long after a switch the loop is looked for (a later switch starts over)
+#define LOGO_LEAVE_T 30000u    // out of the loop for this long (longer than an interrupt): the hold is over
+static uint8_t logo_hold;      // 0 idle, 1 switch seen (msx_service takes the cycle origin), 2 seeking, 3 holding, 4 done
+static uint8_t logo_seeks;     // switches looked at since the reset (a ROM without the loop: give up after 8)
+static uint32_t logo_c0;       // seeking: cycle count at the switch; holding: when the loop was last seen
+static bool logo_loop_at(uint16_t pc) {   // is pc one of the four instructions of the inner loop?
+    static const uint8_t sig[7] = { 0x2B, 0x7D, 0xB4, 0x20, 0xFB, 0x10, 0xF9 };
+    for (uint16_t base = pc; base != (uint16_t)(pc - 4); base--) {
+        int i = 0;
+        for (; i < 7; i++) { uint16_t a = (uint16_t)(base + i); const uint8_t *q = msx_rd[a >> 8]; if (!q || q[a] != sig[i]) break; }
+        if (i == 7) return true;
+    }
+    return false;
+}
+static void tr_reset(void) { logo_hold = 0; logo_seeks = 0; tr.idx = 0; tr.cpu = 0x60; tr.pcm_status = 0; tr.pcm_dac = 0x80; tr.timer0 = time_us_64(); tr.pcm_ref_us = time_us_32(); tr_f4 = 0; midi_reset(); }
+static inline uint16_t tr_timer(void) { return (uint16_t)(((time_us_64() - tr.timer0) * TR_TIMER_HZ) / 1000000ull); }
+static uint8_t tr_reg_read(uint8_t reg) {
+    switch (reg & 15) {
+        case 5:  return settings.firmsw ? 0x40 : 0x00;   // bit 6: the front firmware switch of the FS-A1ST/GT (1 = built-in software on; openMSX MSXS1990 / blueMSX / MAME agree, 2026-11-12)
+        case 6:  return tr.cpu;
+        case 13: return 0x03;
+        case 14: return 0x2F;
+        case 15: return 0x8B;
+        default: return 0xFF;
+    }
+}
+static inline uint8_t tr_io_rd(uint8_t p) {
+    switch (p) {
+        case 0xE4: return tr.idx;
+        case 0xE5: return tr_reg_read(tr.idx);
+        case 0xE6: return (uint8_t)tr_timer();
+        case 0xE7: return (uint8_t)(tr_timer() >> 8);
+        case 0xF4: return tr_f4;
+        case 0xA4: {                 // A/D converter (silence, 80h) with the 15.75 kHz sample counter in bits 0-1: software waits
+                                     // `in a,(A4h); and 3; jr z` for it to leave 0 after each sample write (Fray, 2026-11-10)
+            uint32_t t = (time_us_32() - tr.pcm_ref_us) / 63;
+            return (uint8_t)(0x80 | (t > 3 ? 3 : t));
+        }
+        // MSX-MIDI of the FS-A1GT (8251 UART at E8h/E9h, 8253 timer at ECh..EFh). The turboR BIOS polls the UART status
+        // in its interrupt handler (E9h bit 1 = RxRDY, bit 7 = DSR) and calls the MIDI hooks when they are set: an open
+        // bus (FFh) made it loop there before the first VDP write (2026-11-10). Answer "idle UART, nothing received".
+        case 0xE8: return 0x00;      // UART data: nothing
+        case 0xE9: return (uint8_t)(0x05 | (midi.flag ? 0x80 : 0));   // UART status: TxRDY | TxEMPTY, no RxRDY; DSR = the timer interrupt latch
+        case 0xEA: case 0xEB: case 0xEC: case 0xED: case 0xEE: case 0xEF: return 0x00;
+        case 0xA5: return (uint8_t)((tr.pcm_status & 0x1E) | ((uint32_t)(time_us_32() - tr.pcm_ref_us) >= 63 ? 1 : 0));   // bit 0: next 1/15750 s sample slot reached
+        case 0xA7: return 0x00;      // bit 0: pause switch
+        default: return 0xFF;
+    }
+}
+static inline void tr_io_wr(uint8_t p, uint8_t v) {
+    switch (p) {
+        case 0xE4: tr.idx = v; break;
+        case 0xE5: if ((tr.idx & 15) == 6) { if (logo_hold <= 2 && !(tr.cpu & 0x20) && (v & 0x20) && logo_seeks < 8) logo_hold = 1; tr.cpu = v & 0x60; } break;
+        case 0xE6: tr.timer0 = time_us_64(); break;
+        case 0xA4: tr.pcm_dac = v; tr.pcm_ref_us = time_us_32(); if (tr.pcm_status & 0x02) audio_pcm_set(v); break;   // sample out (board 2.0 audio), restarts the sample clock
+        case 0xA5: tr.pcm_status = v & 0x1F; break;
+        case 0xF4: tr_f4 = v; break;
+        case 0xE8: case 0xE9: case 0xEA: case 0xEB: case 0xEC: case 0xED: case 0xEE: case 0xEF: midi_wr(p, v); break;   // MSX-MIDI: the timer only (midi_wr)
+        default: break;              // E7, A7 (LEDs)
+    }
+}
+uint8_t msx_tr_cpu(void) { return tr.cpu; }
+void msx_tr_set_reg(uint8_t reg, uint8_t v) { if ((reg & 15) == 6) tr.cpu = v & 0x60; }
+void msx_tr_json(void) {
+    printf("{\"machine\":%u,\"idx\":%u,\"cpu\":\"%s\",\"mode\":\"%s\",\"reg6\":%u,\"timer\":%u,\"pcm_status\":%u,\"pcm_dac\":%u}\n",
+           msx.machine, tr.idx, (tr.cpu & 0x20) ? "z80" : "r800", (tr.cpu & 0x40) ? "rom" : "dram", tr.cpu, tr_timer(), tr.pcm_status, tr.pcm_dac);
+}
+
 // ---- I/O ----------------------------------------------------------------------------------
 static uint32_t vdp_last_us;
 // One minimum interval between any two VDP port accesses, whatever the screen mode or display state
@@ -224,26 +455,54 @@ static uint32_t vdp_last_us;
 static inline void vdp_pace(void) {
     uint32_t gap = msx.vdp_gap_us;
     if (gap) { while ((uint32_t)(time_us_32() - vdp_last_us) < gap) tight_loop_contents(); }
-    vdp_last_us = time_us_32();
 }
+// The gap runs from the end of the access on the bus, not from the moment it was posted: a write only queues its
+// words, and when the cycle is stretched after that (an interrupt between the words, /WAIT) the next access came too
+// soon after its trailing edge and the VDP dropped a byte (VDPT.COM: 3..8 of 262144 at 150 MHz, 2026-12-16).
+static inline void vdp_done_wr(void) { bus_wait_done(); vdp_last_us = time_us_32(); }
+static inline void vdp_done_rd(void) { vdp_last_us = time_us_32(); }   // a read returns once its data was sampled
 
 static inline uint8_t io_rd_impl(uint16_t port) {
     uint8_t p = (uint8_t)port, v;
     switch (p) {
-        case 0x98: vdp_pace(); v = bus_io_read(port); vdp_observe_read(p, v); return v;
-        case 0x99: vdp_pace(); v = bus_io_read(port); vdp_observe_read(p, v); return v;
+        case 0x98: vdp_pace(); v = bus_io_read(port); vdp_done_rd(); vdp_observe_read(p, v); return v;
+        case 0x99: vdp_pace(); v = bus_io_read(port); vdp_done_rd(); vdp_observe_read(p, v); return v;
         case 0xA8: return msx.ppi_a8;
         case 0xFC: case 0xFD: case 0xFE: case 0xFF:   // emulated mapper: unused upper bits read as 1 (as on the real chips)
             if (msx.ram_segs > 4) return (uint8_t)(msx.mapper[p - 0xFC] | ~msx.seg_mask);
             return bus_io_read(port);
         case 0xA9: v = bus_io_read(port); return (uint8_t)(v & ~kbd_row_mask());
-        case 0x40: case 0x41: case 0x42: case 0x43: case 0x44: case 0x45: case 0x46: case 0x47: case 0x48: case 0x49: case 0x4A: case 0x4B:
+        case 0x40: case 0x41: case 0x42: case 0x43: case 0x44: case 0x45: case 0x46: case 0x47: case 0x48: case 0x49: case 0x4A: case 0x4B: case 0x4C:
+            if (tr_sw_sel && msx.machine == 1) {   // turboR: the Panasonic switched device 08h (front switch, turbo flag)
+                if (p == 0x40) return 0xF7;
+                if (p == 0x41) return (uint8_t)((settings.firmsw ? 0x7F : 0xFF) & (tr_sw_turbo ? 0xFE : 0xFF));
+                return 0xFF;
+            }
             if (vzdisk_io_rd(p, &v)) return v;
+            return bus_io_read(port);
+        case 0xE4: case 0xE5: case 0xE6: case 0xE7: case 0xE8: case 0xE9: case 0xEA: case 0xEB: case 0xEC: case 0xED: case 0xEE: case 0xEF: case 0xA4: case 0xA5: case 0xA7: case 0xF4:
+            if (msx.machine == 1) return tr_io_rd(p);
             return bus_io_read(port);
         default: return bus_io_read(port);
     }
 }
-uint8_t __not_in_flash_func(msx_io_rd)(uint16_t port) { uint8_t v = io_rd_impl(port); iotrace_add(port, v, true); return v; }
+// Keyboard matrix watch (`kbd`): which PPI rows the software reads and whether it ever saw the "1" key (row 0 bit 1 low) -
+// to tell if a disk ROM looks at the boot keys at all (Nextor's DOS 1 mode key, 2026-11-10). Row = low nibble of port AAh.
+static struct { uint8_t row; uint32_t rows[16], key1_low, key1_first_ms, key1_last_ms, row0_vals[8]; } kbdw;
+static inline void kbdw_read(uint8_t v) {
+    kbdw.rows[kbdw.row & 15]++;
+    if ((kbdw.row & 15) == 0) {
+        kbdw.row0_vals[(kbdw.row0_vals[7]++) % 7] = v;   // last 7 values seen (slot 7 is the write index)
+        if (!(v & 2)) { kbdw.key1_low++; kbdw.key1_last_ms = to_ms_since_boot(get_absolute_time()); if (!kbdw.key1_first_ms) kbdw.key1_first_ms = kbdw.key1_last_ms; }
+    }
+}
+void msx_kbd_watch_print(bool reset) {
+    printf("kbd rows:"); for (int i = 0; i < 11; i++) printf(" %lu", (unsigned long)kbdw.rows[i]);
+    printf(" | key1 low %lu (first %lu ms, last %lu ms) | row0 last:", (unsigned long)kbdw.key1_low, (unsigned long)kbdw.key1_first_ms, (unsigned long)kbdw.key1_last_ms);
+    for (int i = 0; i < 7; i++) printf(" %02lx", (unsigned long)kbdw.row0_vals[i]);
+    printf("\n"); if (reset) memset(&kbdw, 0, sizeof kbdw);
+}
+uint8_t __not_in_flash_func(msx_io_rd)(uint16_t port) { uint8_t v = io_rd_impl(port); if ((uint8_t)port == 0xA9) kbdw_read(v); iotrace_add(port, v, true); return v; }
 
 // MSX-MUSIC (YM2413, ports 7C/7D): the chip needs 12 cycles after an address write and 84 cycles after a
 // data write before the next access. Real software has those delays in Z80 cycles; here a paced chunk (and
@@ -256,21 +515,30 @@ static inline void opll_pace(uint8_t next_gap_us) {
 void __not_in_flash_func(msx_io_wr)(uint16_t port, uint8_t v) {
     uint8_t p = (uint8_t)port;
     iotrace_add(port, v, false);
+    if (p == 0xAA) kbdw.row = v & 15; else if (p == 0xAB && !(v & 0x80) && ((v >> 1) & 7) < 4) { uint8_t b = (v >> 1) & 7; kbdw.row = (uint8_t)((kbdw.row & ~(1u << b)) | ((v & 1) << b)); }   // row select via port C, or its bit set/reset
     switch (p) {
-        case 0x7C: opll_pace(4); bus_io_write(port, v); return;    // OPLL register address: >= 12 cycles (3.4 us) before the data
-        case 0x7D: opll_pace(24); bus_io_write(port, v); return;   // OPLL data: >= 84 cycles (23.5 us) before the next access
-        case 0x98: vdp_pace(); bus_io_write(port, v); vdp_observe_write(p, v); return;
-        case 0x99: case 0x9A: case 0x9B: vdp_pace(); bus_io_write(port, v); vdp_observe_write(p, v); return;
+        case 0x7C: if (fm_emulated()) { fm_io_write(p, v); return; } opll_pace(4); bus_io_write(port, v); return;    // OPLL register address: >= 12 cycles (3.4 us) before the data
+        case 0x7D: if (fm_emulated()) { fm_io_write(p, v); return; } opll_pace(24); bus_io_write(port, v); return;   // OPLL data: >= 84 cycles (23.5 us) before the next access
+        case 0x98: vdp_pace(); bus_io_write(port, v); vdp_done_wr(); vdp_observe_write(p, v); return;
+        case 0x99: case 0x9A: case 0x9B: vdp_pace(); bus_io_write(port, v); vdp_done_wr(); vdp_observe_write(p, v); return;
         case 0xA8: msx.ppi_a8 = v; bus_io_write(port, v); remap(); return;
         case 0xAA: bus_io_write(port, v); kbd_row_select(v & 0x0F); return;
         case 0xFC: case 0xFD: case 0xFE: case 0xFF: msx.mapper[p - 0xFC] = v & msx.seg_mask; bus_io_write(port, v); remap(); return;
         case 0x40: case 0x41: case 0x42: case 0x43: case 0x44: case 0x45: case 0x46: case 0x47: case 0x48:
+            if (msx.machine == 1) {
+                if (p == 0x40) tr_sw_sel = v == 0x08;   // device select; the vz80 disk port keeps its own id below
+                else if (tr_sw_sel) { if (p == 0x41) tr_sw_turbo = (v & 1) == 0; return; }
+            }
             if (vzdisk_io_wr(p, v)) return;
+            bus_io_write(port, v); return;
+        case 0xE4: case 0xE5: case 0xE6: case 0xE7: case 0xE8: case 0xE9: case 0xEA: case 0xEB: case 0xEC: case 0xED: case 0xEE: case 0xEF: case 0xA4: case 0xA5: case 0xA7: case 0xF4:
+            if (msx.machine == 1) { tr_io_wr(p, v); return; }
             bus_io_write(port, v); return;
         default: bus_io_write(port, v); return;
     }
 }
 
+void msx_midi_print(void) { printf("midi timer: run %d count %u period %lu us flag %d cmd %02x (int %s)\n", midi.run, midi.count, (unsigned long)midi.period_us, midi.flag, midi.cmd, (midi.cmd & 2) ? "on" : "off"); }
 uint8_t __not_in_flash_func(msx_int_ack)(uint16_t pc) { msx.ints++; return bus_int_ack(pc); }
 
 static bool pace_armed;   // standard-speed pacing origin valid (see pace())
@@ -299,10 +567,24 @@ void msx_map_flat(void) {
 // state ourselves: PPI A8 = 0 (slot 0 in every page) and secondary slot register 0 in every expanded slot.
 static void reset_slot_hardware(void) {
     for (int p = 0; p < 4; p++) {
+        if (virt_exp[p]) { msx.sec[p] = 0; continue; }   // our own register: power-on state
         if (!expanded[p]) continue;
         bus_io_write(0xA8, (uint8_t)(p << 6)); bus_mem_write(0xFFFF, 0x00);
     }
     bus_io_write(0xA8, 0x00);
+    bus_drain();
+}
+// The RP restarting is not a machine reset: the VDP keeps whatever the last program set up. A program that
+// used the line interrupt (VGMPlay: R#0 IE1 with R#19) left the VDP asserting /INT for good (S#1 is never
+// read by the BIOS), and the freshly started BIOS drowned in interrupts (screen full of garbage, 2026-11-07).
+// Do what a hardware reset does to the VDP's interrupt state: both enables off, both flags read.
+static void vdp_quiet(void) {
+    bus_io_write(0x99, 0x00); sleep_us(8); bus_io_write(0x99, 0x80);          // R#0 = 0: IE1 off
+    sleep_us(8); bus_io_write(0x99, 0x00); sleep_us(8); bus_io_write(0x99, 0x81);   // R#1 = 0: IE0 off (the BIOS sets it up again)
+    sleep_us(8); bus_io_write(0x99, 0x01); sleep_us(8); bus_io_write(0x99, 0x8F);   // R#15 = 1: S#1
+    sleep_us(8); (void)bus_io_read(0x99);                                             // read S#1: line flag cleared
+    sleep_us(8); bus_io_write(0x99, 0x00); sleep_us(8); bus_io_write(0x99, 0x8F);   // R#15 = 0: S#0
+    sleep_us(8); (void)bus_io_read(0x99);                                             // read S#0: frame flag cleared
     bus_drain();
 }
 // Pull every ROM the machine model knows about into the line cache in one go (~110 KiB, ~0.2 s) so
@@ -315,7 +597,7 @@ static void prefetch_roms(void) {
         if (r->kind != K_ROM) continue;
         uint8_t a8 = (uint8_t)((p << (pg * 2)) | (p << 6));               // page pg and page 3 -> primary p
         bus_io_write(0xA8, a8);
-        if (expanded[p]) bus_mem_write(0xFFFF, (uint8_t)(s << (pg * 2)));   // page pg -> secondary s (others 0)
+        if (exp_bus(p)) bus_mem_write(0xFFFF, (uint8_t)(s << (pg * 2)));   // page pg -> secondary s (others 0)
         for (uint32_t line = 0; line < 64; line++) {
             uint16_t base = (uint16_t)((pg << 14) | (line << 8));
             if (r->backing == rom_disk && base >= 0x7F00) continue;           // FDC registers, never cache
@@ -325,7 +607,7 @@ static void prefetch_roms(void) {
             if (bus_faulted()) return;
             rom_valid[(r->line0 + line) >> 5] |= 1u << ((r->line0 + line) & 31); msx.rom_fills++;
         }
-        if (expanded[p]) bus_mem_write(0xFFFF, 0);
+        if (exp_bus(p)) bus_mem_write(0xFFFF, 0);
     }
     bus_drain();
 }
@@ -336,9 +618,9 @@ uint32_t msx_rom_check(bool fix, uint32_t *bytes_out) {
     uint32_t lines_bad = 0, bytes = 0; uint8_t a8 = bus_io_read(0xA8);
     for (int p = 0; p < 4; p++) for (int s = 0; s < 4; s++) for (int pg = 0; pg < 4; pg++) {
         const region_t *r = &region[p][s][pg];
-        if (r->kind != K_ROM) continue;
+        if (r->kind != K_ROM || rom_overridden(r->backing)) continue;
         bus_io_write(0xA8, (uint8_t)((p << (pg * 2)) | (p << 6)));
-        if (expanded[p]) bus_mem_write(0xFFFF, (uint8_t)(s << (pg * 2)));
+        if (exp_bus(p)) bus_mem_write(0xFFFF, (uint8_t)(s << (pg * 2)));
         for (uint32_t line = 0; line < 64; line++) {
             uint16_t base = (uint16_t)((pg << 14) | (line << 8));
             if (r->backing == rom_disk && base >= 0x7F00) continue;
@@ -349,10 +631,10 @@ uint32_t msx_rom_check(bool fix, uint32_t *bytes_out) {
             if (diff) { lines_bad++; bytes += diff; printf("rom %d-%d page %d line %02lx: %d bytes differ (e.g. %04x cache %02x bus %02x)\n", p, s, pg, (unsigned long)line, diff,
                         base, dst[0], tmp[0]); if (fix) memcpy(dst, tmp, 256); }
         }
-        if (expanded[p]) bus_mem_write(0xFFFF, 0);
+        if (exp_bus(p)) bus_mem_write(0xFFFF, 0);
     }
     // restore the machine's slot state
-    for (int p = 0; p < 4; p++) { if (!expanded[p]) continue; bus_io_write(0xA8, (uint8_t)((a8 & 0x3F) | (p << 6))); bus_mem_write(0xFFFF, msx.sec[p]); }
+    for (int p = 0; p < 4; p++) { if (!exp_bus(p)) continue; bus_io_write(0xA8, (uint8_t)((a8 & 0x3F) | (p << 6))); bus_mem_write(0xFFFF, msx.sec[p]); }
     bus_io_write(0xA8, a8); bus_drain();
     if (bytes_out) *bytes_out = bytes;
     return lines_bad;
@@ -368,12 +650,13 @@ static uint8_t scan_exp[4], scan_kind[4][4][4], scan_head[4][4][4][32]; static b
 static const char *model_name(int p, int s, int pg) {
     const region_t *r = &model[p][s][pg];
     if (r->kind == K_RAM) return "ram";
+    if (r->kind == K_FF) return "hidden";
     if (r->kind != K_ROM) return "";
     if (r->backing >= rom_main && r->backing < rom_main + sizeof rom_main) return pg == 0 ? "bios" : "basic";
     if (r->backing >= rom_sub && r->backing < rom_sub + sizeof rom_sub) return "sub";
-    if (r->backing >= rom_kanji && r->backing < rom_kanji + sizeof rom_kanji) return "kanji";
+    if (r->backing >= rom_kanji && r->backing < rom_kanji + 0x8000u) return "kanji";
     if (r->backing >= rom_disk && r->backing < rom_disk + sizeof rom_disk) return "disk";
-    if (r->backing >= rom_fm && r->backing < rom_fm + sizeof rom_fm) return "fm";
+    if (r->backing >= rom_fm && r->backing < rom_fm + 0x4000u) return "fm";
     return "rom";
 }
 static void probe_cells(void) {
@@ -410,6 +693,11 @@ static void probe_cells(void) {
         }
     }
     scanned = true;
+    {   // MSX-MUSIC on the machine itself (built in: "APRLOPLL" at 4018h, FM-PAC: "PAC2OPLL"): the YM2413 is there too, auto mode leaves the ports to it
+        bool has = false;
+        for (int p = 0; p < 4; p++) for (int s = 0; s < 4; s++) if (!memcmp(scan_head[p][s][1] + 0x1C, "OPLL", 4)) has = true;
+        fm_configure(settings.fm, has);
+    }
 restore:
     for (int p = 0; p < 4; p++) { if (!scan_exp[p]) continue; bus_io_write(0xA8, (uint8_t)((a8 & 0x3F) | (p << 6))); bus_mem_write(0xFFFF, sec_orig[p]); }
     bus_io_write(0xA8, a8); bus_drain();
@@ -429,12 +717,19 @@ static const char *cell_kind(int p, int s, int pg) {
 // Can a virtual cartridge take pages `mask` of cell (p, s)? The model must have nothing there and the
 // scan must have seen an empty bus (a real cartridge in slot 1 / 2 keeps its slot).
 bool msx_cell_free(int p, int s, uint8_t mask, bool ignore_live, char *err, size_t n) {
-    if (p < 0 || p > 3 || s < 0 || s > 3 || (!expanded[p] && s != 0)) { snprintf(err, n, "no such slot cell"); return false; }
+    if (p < 0 || p > 3 || s < 0 || s > 3 || (!msx_slot_expanded(p) && s != 0)) { snprintf(err, n, "no such slot cell"); return false; }
     for (int pg = 0; pg < 4; pg++) {
         if (!((mask >> pg) & 1)) continue;
-        if (model[p][s][pg].kind != K_BUS) { snprintf(err, n, "page %d of %d-%d is %s", pg, p, s, model_name(p, s, pg)); return false; }
+        if (s != 0 && msx_slot_virt_expanded(p)) continue;   // a virtual cell behind the connector (empty by construction, live or at the next start)
+        // turboR: the BIOS calls the title ROM at 0-3:7900h on a cold boot (openMSX FS-A1ST/GT: "MSX Opening ROM",
+        // 16 KB at 4000h). That cell is the hidden MSX-JE here: let a ROM be mounted on its page 1 anyway (2026-11-10).
+        bool tr_open = settings.machine == 1 && p == 0 && s == 3 && pg == 1;
+        if (model[p][s][pg].kind == K_FF) tr_open = true;   // a built-in ROM the turboR mode hides (Sony MSX-JE, FM-BASIC): free for a cartridge
+        // turboR firmware set: its slot 3-3 MegaROM goes over the hidden FM-BASIC cell (the machine has a ROM there)
+        if (settings.machine == 1 && settings.rom_ovr[3] && p == 3 && s == 3 && (pg == 1 || pg == 2)) tr_open = true;
+        if (!tr_open && model[p][s][pg].kind != K_BUS) { snprintf(err, n, "page %d of %d-%d is %s", pg, p, s, model_name(p, s, pg)); return false; }
         if (!ignore_live && region[p][s][pg].kind == K_CART) { snprintf(err, n, "page %d of %d-%d has a cartridge", pg, p, s); return false; }
-        if (scanned && scan_kind[p][s][pg] != SK_EMPTY && scan_kind[p][s][pg] != SK_NONE) { snprintf(err, n, "page %d of %d-%d is not empty on the machine", pg, p, s); return false; }
+        if (!tr_open && scanned && scan_kind[p][s][pg] != SK_EMPTY && scan_kind[p][s][pg] != SK_NONE) { snprintf(err, n, "page %d of %d-%d is not empty on the machine", pg, p, s); return false; }
     }
     return true;
 }
@@ -445,10 +740,10 @@ static void probe_drives(void) {
     for (int p = 0; p < 4; p++) for (int s = 0; s < 4; s++) {
         if (model[p][s][1].kind != K_ROM || model[p][s][1].backing != rom_disk) continue;
         bus_io_write(0xA8, (uint8_t)((p << 2) | (p << 6)));                     // page 1 and page 3 -> p
-        if (expanded[p]) bus_mem_write(0xFFFF, (uint8_t)((s << 2) | (s << 6)));
+        if (exp_bus(p)) bus_mem_write(0xFFFF, (uint8_t)((s << 2) | (s << 6)));
         bus_drain();
         fdc_probe_physical();
-        if (expanded[p]) bus_mem_write(0xFFFF, 0);
+        if (exp_bus(p)) bus_mem_write(0xFFFF, 0);
         bus_io_write(0xA8, 0); bus_drain();
         return;
     }
@@ -473,13 +768,27 @@ void msx_slot_scan(void) {   // console: re-probe and print the table
 void msx_slotmap_json(void) {
     printf("{\"scanned\":%s,\"slots\":[", scanned ? "true" : "false");
     for (int p = 0; p < 4; p++) {
-        printf("%s{\"p\":%d,\"exp\":%s,\"subs\":[", p ? "," : "", p, expanded[p] ? "true" : "false");
-        for (int s = 0; s < (expanded[p] ? 4 : 1); s++) {
+        bool exp = msx_slot_expanded(p), vexp = msx_slot_virt_expanded(p);
+        printf("%s{\"p\":%d,\"exp\":%s,\"vexp\":%s,\"subs\":[", p ? "," : "", p, exp ? "true" : "false", vexp ? "true" : "false");
+        for (int s = 0; s < (exp ? 4 : 1); s++) {
             printf("%s{\"s\":%d,\"pages\":[", s ? "," : "", s);
             for (int pg = 0; pg < 4; pg++) {
-                int shelf; uint8_t type, pages;
-                if (cart_pending_info(p, s, &shelf, &type, &pages) && ((pages >> pg) & 1)) printf("%s{\"k\":\"cart\",\"shelf\":%d,\"type\":%u,\"pages\":%u}", pg ? "," : "", shelf, type, pages);
-                else printf("%s{\"k\":\"%s\"}", pg ? "," : "", cell_kind(p, s, pg));
+                int shelf; uint8_t type, pages; uint32_t off;
+                bool unstarted = vexp && s != 0 && !virt_exp[p];   // expanded in the settings, not yet started: only a pending cartridge can be there
+                // a running firmware window (turboR: 3-3 Panasonic MegaROM, 0-3 title ROM, 0-2 MSX-MUSIC ROM) is shown as what it is
+                if (cart_internal_info(p, s, &shelf, &off, &type, &pages) && ((pages >> pg) & 1)) {
+                    const char *role = type == IMG_PANASONIC ? "firmware" : off == FIRM_TITLE ? "title" : off == FIRM_MUSIC ? "music" : "rom";
+                    printf("%s{\"k\":\"firm\",\"role\":\"%s\",\"shelf\":%d,\"pages\":%u}", pg ? "," : "", role, shelf, pages);
+                } else if (cart_pending_info(p, s, &shelf, &type, &pages) && ((pages >> pg) & 1)) printf("%s{\"k\":\"cart\",\"shelf\":%d,\"type\":%u,\"pages\":%u}", pg ? "," : "", shelf, type, pages);
+                else if (unstarted) printf("%s{\"k\":\"empty\"}", pg ? "," : "");
+                else {
+                    const char *k = cell_kind(p, s, pg); if (!strcmp(k, "hidden")) k = "empty";   // a hidden built-in ROM is a free cell
+                    // a built-in ROM replaced by an override: say where the bytes come from (the firmware ROM or a single file)
+                    int role = !strcmp(k, "bios") || !strcmp(k, "basic") ? OVR_MAIN : !strcmp(k, "sub") ? OVR_SUB : !strcmp(k, "kanji") ? OVR_KANJI : -1;
+                    int ovr = role >= 0 && (rom_ovr_live & (1 << role)) ? ((rom_ovr_live & (1 << OVR_FIRM)) ? firm_idx() : (int)settings.rom_ovr[role] - 1) : -1;
+                    if (ovr >= 0) printf("%s{\"k\":\"%s\",\"ovr\":%d}", pg ? "," : "", k, ovr);
+                    else printf("%s{\"k\":\"%s\"}", pg ? "," : "", k);
+                }
             }
             printf("]}");
         }
@@ -494,6 +803,7 @@ static void sync_from_machine(void) {
     else { msx.mapper[0] = 3; msx.mapper[1] = 2; msx.mapper[2] = 1; msx.mapper[3] = 0; }   // the real 2-bit registers cannot hold ours: power-on layout
     for (int p = 0; p < 4; p++) {
         if (!expanded[p]) { msx.sec[p] = 0; continue; }
+        if (virt_exp[p]) continue;   // emulated register: keeps what reset_slot_hardware() / the program set
         bus_io_write(0xA8, (uint8_t)((a8 & 0x3F) | (p << 6)));
         msx.sec[p] = (uint8_t)~bus_mem_read(0xFFFF);
     }
@@ -507,7 +817,7 @@ static void sync_from_machine(void) {
 void msx_reset_cpu(void) {
     bool was_running = msx.running;
     msx.running = false; bus_drain();
-    z80_reset(&cpu);
+    z80_reset(&cpu); tr_reset();
     if (bus_enabled()) { reset_slot_hardware(); sync_from_machine(); }
     vdp_reset(); kbd_init();
     msx.resets++;
@@ -515,34 +825,92 @@ void msx_reset_cpu(void) {
 }
 
 // Mapper size from the settings; needs the PSRAM for anything above 64 KiB. Applied when the MSX (re)starts.
+// turboR mode: the turboR BIOS never finishes its start with 64 KB (it restarts forever, 2026-12-15). Keep at least the
+// RAM of the real machine: FS-A1GT 512 KB (the 4 MB firmware ROM), FS-A1ST 256 KB (the 2 MB one, or the four BIOS ROMs).
+uint32_t msx_turbor_min_ram_kb(void) {
+    if (settings.rom_ovr[3]) { const shelf_ent_t *e = shelf_get((int)settings.rom_ovr[3] - 1); if (e && e->size > 0x200000) return 512; }
+    return 256;
+}
+bool msx_turbor_fix_ram(void) {   // true if settings.ram_kb was raised (the caller saves)
+    if (settings.machine != 1) return false;
+    uint32_t need = msx_turbor_min_ram_kb(), kb = settings.ram_kb;
+    if (kb != 256 && kb != 512 && kb != 1024) kb = 64;
+    if (kb >= need) return false;
+    settings.ram_kb = need; return true;
+}
 static void apply_ram_size(void) {
+    msx_turbor_fix_ram();   // a setting saved before this rule existed
     uint32_t kb = settings.ram_kb;
     if (kb != 256 && kb != 512 && kb != 1024) kb = 64;
     if (kb > 64 && !psram_info().ok) kb = 64;
     msx.ram_segs = (uint8_t)(kb / 16); msx.seg_mask = (uint8_t)(msx.ram_segs - 1);
     for (int i = 0; i < 4; i++) msx.mapper[i] &= msx.seg_mask;
 }
+// Address-line self-test (2026-11-08). Twice today A10 and A11 behaved as a wired OR on the machine side (U5 = 74HCT541
+// channels 3/4, output pins 15/16) until the MSX was power-cycled: the Z80 fetched 0C16h's bytes at 0416h, stormed RST 38h
+// and the screen stayed blank. With page 0 on the BIOS (slot 0-0) read 8 bytes at every single-bit address and, for pairs
+// whose reads agree, at their union: three equal reads mean the two lines are ORed. A single-bit read equal to 0000h's
+// bytes means that line never reaches the machine. Runs at every start; the result goes to jstatus (Web UI banner).
+char msx_addr_fault[48];
+static bool uniform8(const uint8_t *b) { for (int i = 1; i < 8; i++) if (b[i] != b[0]) return false; return true; }
+void msx_addr_check(void) {
+    msx_addr_fault[0] = 0;
+    if (!bus_enabled() || msx.running) return;
+    bus_io_write(0xA8, 0); if (expanded[0]) bus_mem_write(0xFFFF, 0); bus_drain();   // page 0 -> slot 0-0 (BIOS)
+    uint8_t b0[8], single[14][8], u[8]; size_t n = 0;
+    for (int k = 0; k < 8; k++) b0[k] = bus_mem_read((uint16_t)k);
+    if (b0[0] != 0xF3 || b0[1] != 0xC3) { snprintf(msx_addr_fault, sizeof msx_addr_fault, "BIOS not at 0000 (%02X %02X)", b0[0], b0[1]); printf("addr check: %s\n", msx_addr_fault); return; }
+    for (int i = 0; i < 14; i++) for (int k = 0; k < 8; k++) single[i][k] = bus_mem_read((uint16_t)((1u << i) + k));
+    for (int i = 0; i < 14 && n < sizeof msx_addr_fault - 14; i++) if (!uniform8(single[i]) && !memcmp(single[i], b0, 8)) n += (size_t)snprintf(msx_addr_fault + n, sizeof msx_addr_fault - n, "%sA%d stuck", n ? " " : "", i);
+    for (int i = 0; i < 14 && n < sizeof msx_addr_fault - 14; i++) for (int j = i + 1; j < 14 && n < sizeof msx_addr_fault - 14; j++) {
+        if (uniform8(single[i]) || memcmp(single[i], single[j], 8)) continue;
+        for (int k = 0; k < 8; k++) u[k] = bus_mem_read((uint16_t)((1u << i) + (1u << j) + k));
+        if (!memcmp(u, single[i], 8)) n += (size_t)snprintf(msx_addr_fault + n, sizeof msx_addr_fault - n, "%sA%d/A%d OR", n ? " " : "", i, j);
+    }
+    bus_drain();
+    if (msx_addr_fault[0]) printf("addr check: %s\n", msx_addr_fault);
+}
+// turboR firmware set: the slot 3-3 MegaROM (Panasonic mapper: Cockpit, MSX-JE, MSX-View), the title ROM at 0-3 (over a
+// single TITLE.ROM the user may still have there: the firmware wins) and, if the cell is free, the MSX-MUSIC ROM at 0-2,
+// all as windows of the one firmware entry (not saved: rebuilt here).
+static void firm_carts_apply(void) {
+    if (settings.machine != 1 || !(rom_ovr_live & (1 << OVR_FIRM))) return;
+    int idx = firm_idx(); char err[80];
+    if (!cart_set_window(3, 3, idx, IMG_PANASONIC, 0, 0, err, sizeof err)) printf("firm 3-3: %s\n", err);
+    if (cart_present(0, 3)) cart_unload(0, 3);
+    if (!cart_set_window(0, 3, idx, IMG_PLAIN, FIRM_TITLE, 0x4000, err, sizeof err)) printf("firm 0-3: %s\n", err);
+    if (!cart_present(0, 2) && !cart_set_window(0, 2, idx, IMG_PLAIN, FIRM_MUSIC, 0x4000, err, sizeof err)) printf("firm 0-2: %s\n", err);
+}
 void msx_start(void) {
     if (msx.running) return;
     apply_ram_size();
+    msx.machine = (uint8_t)(settings.machine == 1 ? 1 : 0);
+    z80_r800 = msx.machine;
+    describe_machine();          // machine-dependent model; drops the ROM cache (re-read below, ~0.2 s)
+    rom_override_apply();
+    tr_reset();
     fdc_init();
     bus_clear_fault();
     bus_enable(true);
     reset_slot_hardware();
+    vdp_quiet();
     probe_cells();
     probe_drives();
     cart_unload_all();
     cart_restore();
+    firm_carts_apply();
     // Both internal drives "none": hide the internal disk ROM from the BIOS (its page reads as an empty slot),
     // so it registers no drive and keeps no buffers - about 1.6 KB more for programs that need it (Nextor only).
     for (int p = 0; p < 4; p++) for (int s = 0; s < 4; s++) for (int pg = 0; pg < 4; pg++)
         if (model[p][s][pg].kind == K_ROM && model[p][s][pg].backing == rom_disk) region[p][s][pg] = fdc_internal_hidden() ? (region_t){ K_FF, NULL, 0 } : model[p][s][pg];
     reset_slot_hardware();
     prefetch_roms();
+    msx_addr_check();
     reset_slot_hardware();
     sync_from_machine();
-    z80_reset(&cpu); vdp_reset(); kbd_init();
+    z80_reset(&cpu); vdp_reset(); kbd_init(); fm_reset();
     msx_iotrace_reset();
+    tr_sw_sel = tr_sw_turbo = false;
     msx.running = true; msx.in_reset = false; msx.started = true; pace_armed = false;
 }
 void msx_resume(void) {
@@ -567,11 +935,13 @@ void msx_phys_write(uint16_t a, uint8_t v) { bus_mem_write(a, v); bus_drain(); }
 // cpu.cycles / cpu.insns are 32-bit and wrap every few minutes at full speed: keep the origin 32-bit too
 // and work with differences modulo 2^32 (a 64-bit origin made the wrap look like minutes of waiting -> hang).
 static uint32_t pace_cyc0; static uint32_t pace_t0;
+// turboR speed setting: the pace follows the S1990 CPU select (CHGCPU 0 = Z80 at 3.58 MHz, 1 = R800).
+static inline bool fast_paced(void) { return msx.speed == 2 && !(msx.machine == 1 && (tr.cpu & 0x20)); }
 static inline void pace(uint32_t now) {
     uint32_t t = cpu.cycles + cpu.insns;
     if (!pace_armed) { pace_armed = true; pace_cyc0 = t; pace_t0 = now; return; }
     uint32_t dt = t - pace_cyc0;                                          // T-states (+1 per M1) since the origin
-    uint32_t target = (uint32_t)((uint64_t)dt * 1000000ull / (msx.speed == 2 ? TURBOR_HZ : 3579545ull));   // us the emulated CPU would need
+    uint32_t target = (uint32_t)((uint64_t)dt * 1000000ull / (fast_paced() ? TURBOR_HZ : 3579545ull));   // us the emulated CPU would need
     uint32_t elapsed = now - pace_t0;
     if (elapsed > target + PACE_SLIP_US || target - elapsed > 100000) { pace_cyc0 = t; pace_t0 = now; return; }   // fell behind, or something is off: re-arm (never wait > 100 ms)
     while ((uint32_t)(time_us_32() - pace_t0) < target) tight_loop_contents();
@@ -595,13 +965,23 @@ void __not_in_flash_func(msx_service)(void) {
     }
     if (msx.in_reset) { msx.in_reset = false; msx_reset_cpu(); }
     cpu.int_line = !((hi >> (PIN_INT - 32)) & 1);
-    z80_run(&cpu, cpu.cycles + (msx.speed == 1 ? CHUNK_T : msx.speed == 2 ? CHUNK_T_PACED * 5 : CHUNK_T_PACED), &stop_flag);
+    if (msx.machine == 1 && midi_irq()) cpu.int_line = 1;   // turboR mode: the GT's MIDI timer
+    bool hold = false;
+    if (logo_hold && logo_hold < 4) {   // turboR boot logo: see logo_loop_at
+        if (logo_hold == 1) { logo_hold = 2; logo_seeks++; logo_c0 = cpu.cycles; }
+        if (msx.speed != 1) logo_hold = 0;
+        else if (logo_loop_at(cpu.pc)) { if (logo_hold == 2) { logo_hold = 3; pace_armed = false; } logo_c0 = cpu.cycles; hold = true; }
+        else if (logo_hold == 2) { if ((uint32_t)(cpu.cycles - logo_c0) >= LOGO_SEEK_T) logo_hold = 0; }
+        else if ((uint32_t)(cpu.cycles - logo_c0) >= LOGO_LEAVE_T) logo_hold = 4;
+        else hold = true;
+    }
+    z80_run(&cpu, cpu.cycles + (msx.speed == 1 && !hold ? CHUNK_T : fast_paced() ? CHUNK_T_PACED * 5 : CHUNK_T_PACED), &stop_flag);
     msx.chunks++;
     if (z80_brk_hit) { z80_brk_hit = 0; msx.running = false; bus_drain(); printf("break: pc=%04x sp=%04x\n", cpu.pc, cpu.sp); return; }
     uint32_t now = time_us_32();
     if (msx.refresh_us && (uint32_t)(now - last_refresh_us) >= msx.refresh_us) { last_refresh_us = now; bus_refresh(refresh_row++); }
     if (bus_faulted()) { msx.faults++; msx.running = false; }
-    if (msx.speed != 1) pace(now);
+    if (msx.speed != 1 || hold) pace(now);
 }
 
 // ---- clock detect / autostart --------------------------------------------------------------

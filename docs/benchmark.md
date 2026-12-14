@@ -1,6 +1,6 @@
 # CPU速度ベンチマーク
 
-vz80の速度設定（MSX2 / turboR / Max）を、WebMSX（https://webmsx.org）のMSX2+とturboRと同じBASICプログラムで比べた記録です（2026-09-23、ファームウェア0.3.18、RP2350 150MHz、Sony HB-F1XDJ）。
+VZ80の速度設定（MSX2 / turboR / Max）を、WebMSX（https://webmsx.org）のMSX2+とturboRと同じBASICプログラムで比べた記録です（2026-09-23、ファームウェア0.3.18、RP2350 150MHz、Sony HB-F1XDJ）。
 
 ## プログラム
 
@@ -24,7 +24,7 @@ WebMSXでは次のURLを開くと、起動直後に同じ内容が1行で自動�
 https://webmsx.org/?MACHINE=MSX2P&BASIC_ENTER=TIME%3D0%3AFOR%20I%3D0%20TO%2030000%3AA%3DA%2B1%3ANEXT%3APRINT%20TIME%3ATIME%3D0%3AFOR%20I%3D1%20TO%205000%3AA%3DSQR(I)*3.14%3ANEXT%3APRINT%20TIME
 ```
 
-vz80ではWeb UIの「速度」を切り替えてから`RUN`します。コンソールなら`set speed 0|2|1`（0 = MSX2、2 = turboR、1 = Max）です。
+VZ80ではWeb UIの「速度」を切り替えてから`RUN`します。コンソールなら`set speed 0|2|1`（0 = MSX2、2 = turboR、1 = Max）です。
 
 ## 結果
 
@@ -34,9 +34,9 @@ TIMEのティック数（1/60秒）。小さいほど速い。
 |---|---------------------|---:|---:|---:|
 | WebMSX MSX2+ |                     | 8,828 | 未計測（13分以上） | 1.00 |
 | WebMSX turboR | R800, MSX BASIC 4.0 | 1,584 | 7,689 | 5.57 |
-| vz80 MSX2 | MSX2+相当に調整          | 8,968 | 未計測 | 0.98 |
-| vz80 turboR | turboR相当に調整       | 1,558 | 7,799 | 5.67 |
-| vz80 Max | 150MHz, 制限なし       | 956 | 5,219 | 9.23 |
+| VZ80 MSX2 | MSX2+相当に調整          | 8,968 | 未計測 | 0.98 |
+| VZ80 turboR | turboR相当に調整       | 1,558 | 7,799 | 5.67 |
+| VZ80 Max | 150MHz, 制限なし       | 956 | 5,219 | 9.23 |
 
 ### RP2350のクロック別（Maxモード）
 

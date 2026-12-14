@@ -1,5 +1,7 @@
 #include "vzdisk.h"
 #include "fdc.h"
+#include "sdapi.h"
+#include "slot.h"
 #include <string.h>
 #include <stdio.h>
 // Register map (after OUT (40h),VZDISK_ID; IN A,(40h) then returns ~VZDISK_ID):
@@ -12,6 +14,7 @@
 //   48h R  media-changed bits (bit n = unit n), cleared by the read
 //   49h/4Ah/4Bh R  size of the unit in sectors, low/mid/high (0 when no image)
 //   4Ch R  kind of the unit: 1 floppy, 2 hard disk, 0 no such unit
+// Commands 10h-16h are the SD card API (sdapi.c, docs/sdapi.md): arguments and replies go through the same buffer.
 uint32_t vzdisk_bpbfix, vzdisk_ptfix;
 static bool selected; static uint8_t stat, unit; static uint32_t sector; static uint16_t idx; static uint8_t buf[512];
 uint32_t vzdisk_reads, vzdisk_writes, vzdisk_errors, vzdisk_selects, vzdisk_regs;   // for jstatus
@@ -65,6 +68,7 @@ static void do_cmd(uint8_t c) {
     idx = 0;
     if (c == 0) { stat = fdc_vd_read(unit, sector, buf); if (!stat && sector == 0 && fdc_vd_kind(unit) == VK_FDD) { fix_bpb(buf, fdc_vd_sectors(unit) * 512); fix_ptable(buf); } vzdisk_reads++; }
     else if (c == 1) { stat = fdc_vd_write(unit, sector, buf); vzdisk_writes++; }
+    else if (c >= 0x10 && c <= 0x1F) stat = slot_is_b() ? 2 : sdapi_cmd(c, buf);   // trial image: the flash window shows slot A, sdapi.c (flash code) is not ours yet -> "not ready"
     else stat = 12;
     if (stat) vzdisk_errors++;
 }

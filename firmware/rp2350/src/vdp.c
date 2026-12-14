@@ -19,6 +19,12 @@ static uint8_t latch_lo;
 static uint8_t indirect;       // R#17: indirect register pointer
 static uint8_t pal_ptr; static bool pal_second; static uint8_t pal_lo;
 static bool cmd_seen;
+// per-frame register log, see fl_write()
+#define FL_REGS     32
+static uint8_t fl_base[2][FL_REGS], fl_log[2][VDP_FLOG_MAX][3], fl_n[2], fl_cur;
+static bool fl_have; static uint32_t fl_pub_us;
+static uint32_t fl_org_us; static int32_t fl_org_pos;  // position (1/256 line, display line 0 = 0) at fl_org_us
+static uint8_t fl_last;                               // lines never go back within a frame
 
 static inline void touch(uint32_t a) { unsigned b = a >> 9; block_valid[b >> 5] |= 1u << (b & 31); block_dirty[b >> 5] |= 1u << (b & 31); }
 static inline bool valid(uint32_t a) { unsigned b = a >> 9; return block_valid[b >> 5] >> (b & 31) & 1; }
@@ -37,6 +43,7 @@ void vdp_init(void) { vdp_reset(); memset(vram, 0, VDP_VRAM_SIZE); memset(block_
 void vdp_reset(void) {
     memset(regs, 0, sizeof regs); addr = 0; latch = false; indirect = 0; cmd_seen = false; pal_ptr = 0; pal_second = false; vdp_display_class = 2;
     load_default_palette();
+    fl_have = false; fl_n[0] = fl_n[1] = 0; fl_last = 0;
     memset(block_dirty, 0xFF, sizeof block_dirty);
     vdpcmd_reset();
 }
@@ -46,8 +53,48 @@ static void classify(void) {
     if (!(regs[1] & 0x40)) vdp_display_class = 0;                 // BL = 0: display off
     else vdp_display_class = (regs[1] & 0x10) ? 1 : 2;            // M1: TEXT1/TEXT2
 }
+// ---- per-frame register log (screen splits for the remote screen) ----
+// The remote renderer used to get one set of registers, the one current at the moment of the request; a program
+// that switches R#2 / R#23 / R#1 part way down the frame (VIX: text above, status row from page 1 below) then
+// showed the whole frame with whichever half the request hit (2026-11-15). Now: the registers at the vertical
+// blank (S#0 read with F = 1) are the base of a frame, and each change of a display register until the next one
+// is logged with the display line it takes effect at. The VDP's line counter is not visible on the bus, so the
+// line is the time since the vertical blank (or since the line interrupt, S#1 read with FH = 1, which happens
+// at line R#19 - R#23) at 63.695 us per line: good to about a line.
+#define FL_MASK     0x0E843FFFu                       // R#0-13, 18, 23, 25-27
+#define FL_STALE_US 100000u                           // no vertical blank seen for this long: no frame, current registers
+static void fl_write(uint8_t r, uint8_t v) {
+    if (fl_n[fl_cur] >= VDP_FLOG_MAX) return;
+    int32_t pos = fl_org_pos + (int32_t)(((time_us_32() - fl_org_us) * 1029u) >> 8);   // 256 / 63.695 = 4.0192
+    int32_t line = pos < 0 ? 0 : (pos >> 8) + 1;      // a change during line L shows from L + 1
+    if (line > 255) line = 255;
+    if (line < fl_last) line = fl_last;
+    fl_last = (uint8_t)line;
+    uint8_t *e = fl_log[fl_cur][fl_n[fl_cur]++]; e[0] = (uint8_t)line; e[1] = r; e[2] = v;
+}
+static void fl_status(uint8_t v) {
+    uint32_t now = time_us_32();
+    if ((regs[15] & 15) == 0 && (v & 0x80)) {          // vertical blank: F rises at the first line below the display
+        int ln = (regs[9] & 0x80) ? 212 : 192, total = (regs[9] & 2) ? 313 : 262;
+        fl_have = true; fl_pub_us = now; fl_cur ^= 1;  // the frame just logged becomes the published one
+        memcpy(fl_base[fl_cur], regs, FL_REGS); fl_n[fl_cur] = 0; fl_last = 0;
+        fl_org_us = now; fl_org_pos = (ln - total) * 256 + 77;   // + 0.3 line: interrupt latency (a guess)
+    } else if ((regs[15] & 15) == 1 && (v & 1)) {      // line interrupt: FH rises at the end of line R#19 - R#23
+        fl_org_us = now; fl_org_pos = (int32_t)((uint8_t)(regs[19] - regs[23])) * 256 + 320;   // + 1.25 lines
+    }
+}
+unsigned vdp_frame(uint8_t *base, uint8_t *log) {
+    memcpy(base, regs, FL_REGS);
+    if (!fl_have || time_us_32() - fl_pub_us > FL_STALE_US) return 0;
+    unsigned pub = fl_cur ^ 1u;
+    memcpy(base, fl_base[pub], FL_REGS);
+    memcpy(log, fl_log[pub], fl_n[pub] * 3u);
+    return fl_n[pub];
+}
 static void set_reg(uint8_t r, uint8_t v) {
-    r &= 0x3F; regs[r] = v;
+    r &= 0x3F;
+    if (r < FL_REGS && (FL_MASK >> r & 1) && regs[r] != v) fl_write(r, v);
+    regs[r] = v;
     if (r == 0 || r == 1) classify();
     if (r == 14) addr = (addr & 0x3FFF) | ((uint32_t)(v & 7) << 14);
     if (r == 16) { pal_ptr = v & 15; pal_second = false; }
@@ -81,7 +128,7 @@ void vdp_observe_write(uint8_t port, uint8_t v) {
 
 void vdp_observe_read(uint8_t port, uint8_t v) {
     if (port == 0x98) { vram[addr] = v; touch(addr); step_addr(); latch = false; }
-    else if (port == 0x99) latch = false;     // status read resets the address latch
+    else if (port == 0x99) { latch = false; fl_status(v); }     // status read resets the address latch
 }
 
 uint8_t vdp_reg(int r) { return regs[r & 0x3F]; }

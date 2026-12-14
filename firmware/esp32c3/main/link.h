@@ -23,6 +23,8 @@ const char *link_last_reply(void);   // the header line of the last binary reque
 // Negotiate the link speed (called at boot and whenever the RP seems to have rebooted).
 void link_negotiate(void);
 uint32_t link_baud(void);
+bool link_set_spi_hz(uint32_t hz, int delay_ns);   // volatile SPI link clock and input_delay_ns (board 2.0), applied by the link task between frames
+int link_spi_delay_ns(void);
 uint32_t link_resyncs(void);   // number of baud-rate changes so far (bumps when the RP was found rebooted)
 bool link_healthy(void);
 void link_diag(char *buf, size_t n);   // uart/rx_task/link_command state for the beacon   // a reply arrived within the last 8 s
@@ -34,3 +36,5 @@ bool link_board_probe(void);          // UART mode only: IO1 high = the RP2350 s
 typedef struct { uint32_t frames, bad_hdr, bad_pay, resync, tx_bytes, rx_bytes, last_ok_ms; bool busy; } link_spi_stats_t;
 const link_spi_stats_t *link_spi_stats(void);
 void link_msx_reset(void);            // board 2.0: pulse IO18 (Q1 pulls the MSX /RESET low)
+extern volatile bool link_bus_hog;   // true while an SD upload runs: the SPI link polls every 20 ms instead of 1 ms
+void link_msx_rst_pin_init(void);   // MSX /RESET driver pin low, no pull-up: first thing at boot

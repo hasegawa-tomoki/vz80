@@ -19,3 +19,7 @@ CONFIG_FATFS_API_ENCODING_UTF_8=y
 
 # 1 kHz tick: the SPI link (board 2.0) polls the RP2350 every millisecond when idle
 CONFIG_FREERTOS_HZ=1000
+# TCP window 8 MSS: with 5760 (4 MSS) an upload ran at window/RTT, 23 KB/s at 200 ms RTT (2026-11-08)
+CONFIG_LWIP_TCP_SND_BUF_DEFAULT=11520
+CONFIG_LWIP_TCP_WND_DEFAULT=11520
+CONFIG_LWIP_TCP_RECVMBOX_SIZE=12

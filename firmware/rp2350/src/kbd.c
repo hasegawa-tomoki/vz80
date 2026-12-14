@@ -26,13 +26,16 @@ static const key_t table[128] = {
 
 #define QLEN 1024
 static char queue[QLEN]; static int qhead, qtail;
-static uint8_t matrix[16];             // bits currently held down
+static uint8_t matrix[16];             // bits currently held down (typed text, one key at a time)
+static uint8_t held[16];               // keys held from the Web UI (key d/u), independent of the text queue
 static uint8_t cur_row;
 static int phase;                      // 0 idle, 1 pressed, 2 released
 static int phase_scans;
 static bool rows_seen;
 
-void kbd_init(void) { qhead = qtail = 0; memset(matrix, 0, sizeof matrix); phase = 0; phase_scans = 0; cur_row = 0; }
+void kbd_init(void) { qhead = qtail = 0; memset(matrix, 0, sizeof matrix); memset(held, 0, sizeof held); phase = 0; phase_scans = 0; cur_row = 0; }
+void kbd_hold(uint8_t row, uint8_t bit, bool down) { if (row > 15 || bit > 7) return; if (down) held[row] |= (uint8_t)(1 << bit); else held[row] &= (uint8_t)~(1 << bit); }
+void kbd_release_all(void) { memset(held, 0, sizeof held); }
 bool kbd_type(const char *s) {
     for (const char *p = s; *p; p++) {
         if ((uint8_t)*p >= 128 || table[(uint8_t)*p].row == 0xFF) return false;
@@ -63,4 +66,4 @@ void kbd_row_select(uint8_t row) {
     if (row < cur_row) on_scan();          // wrapped: a full scan completed
     cur_row = row; rows_seen = true;
 }
-uint8_t kbd_row_mask(void) { return matrix[cur_row & 15]; }
+uint8_t kbd_row_mask(void) { return (uint8_t)(matrix[cur_row & 15] | held[cur_row & 15]); }

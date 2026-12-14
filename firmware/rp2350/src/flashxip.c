@@ -1,3 +1,4 @@
+#include "link.h"
 #include "flashxip.h"
 #include <string.h>
 #include "pico/stdlib.h"
@@ -23,6 +24,7 @@ void __no_inline_not_in_flash_func(flash_xip_safe)(void) {
 }
 
 bool flash_program_sector(uint32_t off, const uint8_t *data) {
+    link_flash_guard();
     uint32_t irq = save_and_disable_interrupts();
     bool lock = multicore_lockout_victim_is_initialized(1);
     if (lock) multicore_lockout_start_blocking();
@@ -34,7 +36,7 @@ bool flash_program_sector(uint32_t off, const uint8_t *data) {
     return memcmp((const void *)(0x1C000000u + off), data, FLASH_SECTOR_SIZE) == 0;   // untranslated, uncached alias: valid in slot B too, never stale
 }
 
-static uint32_t lock_begin(bool *lock) { uint32_t irq = save_and_disable_interrupts(); *lock = multicore_lockout_victim_is_initialized(1); if (*lock) multicore_lockout_start_blocking(); return irq; }
+static uint32_t lock_begin(bool *lock) { link_flash_guard(); uint32_t irq = save_and_disable_interrupts(); *lock = multicore_lockout_victim_is_initialized(1); if (*lock) multicore_lockout_start_blocking(); return irq; }
 static void lock_end(bool lock, uint32_t irq) { flash_xip_safe(); if (lock) multicore_lockout_end_blocking(); restore_interrupts(irq); }
 void flash_erase(uint32_t off, uint32_t len) {
     bool lock; uint32_t irq = lock_begin(&lock);

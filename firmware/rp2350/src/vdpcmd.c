@@ -1,6 +1,7 @@
 // V9938 command engine emulation on core 1 (see vdpcmd.h). Only the VRAM shadow is touched; timing is
 // irrelevant (the real chip paces the CPU through S#2.CE/TR), we only need the final VRAM contents.
 #include <string.h>
+#include "fm.h"
 #include "vdpcmd.h"
 #include "vdp.h"
 #include "pico/stdlib.h"
@@ -224,7 +225,8 @@ static void core1_main(void) {
     vram = (uint8_t *)vdp_vram();
     update_mode();
     for (;;) {
-        if (q_tail == q_head) { st.busy = false; __wfe(); continue; }
+        bool fm = fm_core1_poll();                         // YM2413 emulation shares this core: a batch of samples between commands
+        if (q_tail == q_head) { st.busy = false; if (!fm) __wfe(); continue; }
         st.busy = true;
         uint16_t e = q[q_tail & (QN - 1)];
         uint8_t reg = e >> 8, v = (uint8_t)e;

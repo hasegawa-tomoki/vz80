@@ -65,7 +65,8 @@ a{color:#7ec8ff;text-decoration:none}a[onclick]{cursor:pointer}a[onclick]:hover{
 .files .ic.cached::after{content:"";position:absolute;right:0;bottom:0;width:8px;height:8px;border-radius:50%;background:#7ec8ff;border:1.5px solid #20242c}
 .files .mnt{color:#7ee787;font-size:12px}
 .files small{color:#9aa;font-variant-numeric:tabular-nums}
-.dropzone{border:1px dashed #4a5568;border-radius:6px;padding:10px 12px;flex:1}
+.dropzone{border:1px dashed #4a5568;border-radius:6px;padding:10px 12px;flex:1;min-width:0}.dropzone input[type=file]{max-width:100%}
+@media (max-width:560px){#scrbignote{display:none}#segbigfps button{white-space:nowrap}.sdtools{flex-wrap:wrap}.sdtools .sdbtns{flex-direction:row!important;flex-wrap:wrap;width:100%}}   /* phone: the three buttons go under the drop zone (they pushed it past the card edge, 2026-11-11) */
 .dropzone.drop{border-color:#7ec8ff;background:#26303e}
 .dropzone .meta{margin:6px 0 0}
 .viewbox{background:#20242c;border-radius:8px;padding:14px;width:min(640px,92vw);max-height:86vh;display:flex;flex-direction:column;box-sizing:border-box}
@@ -83,17 +84,18 @@ a{color:#7ec8ff;text-decoration:none}a[onclick]{cursor:pointer}a[onclick]:hover{
 .drv>span:last-child{flex:0 0 auto;white-space:nowrap;margin-left:8px}.drv>span:last-child button{white-space:nowrap}.drv button.more{padding:4px 9px;margin-left:6px;font-weight:700}
 .drv .dim{color:#9aa}
 .smap{display:flex;flex-direction:column;gap:5px;margin-top:6px;font-size:14px}
-.smap .hdr,.smap .row{display:flex;gap:5px;align-items:stretch}
-.smap .rl{flex:0 0 76px;display:flex;flex-direction:column;justify-content:center;color:#c8ccd4;line-height:1.25}.smap .rl small{color:#8a94a6;font-size:11px}
+.smap .hdr,.smap .row{display:grid;grid-template-columns:100px repeat(4,minmax(0,1fr));gap:5px;align-items:stretch}   /* a grid: a cell spanning n pages lines up with the single ones (flex basis did not, 2026-11-12) */
+.smap .rl{display:flex;flex-direction:column;justify-content:center;align-items:stretch;color:#c8ccd4;line-height:1.25;padding-right:4px}.smap .rl small{color:#8a94a6;font-size:11px}.smap .rl .rn{display:flex;justify-content:flex-start;align-items:center;gap:8px;font-variant-numeric:tabular-nums}.smap .rl .rn span{min-width:30px}.smap .rl button{margin:0;padding:1px 7px;font-size:11px;line-height:16px;white-space:nowrap;background:transparent;border:1px solid #5a6a85;color:#9fc3ff;border-radius:5px}.smap .rl button:hover{background:#27394a;border-color:#7ec8ff}
 .smap .cell{flex:1 1 0;min-width:0;min-height:46px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4px 6px;box-sizing:border-box;line-height:1.25;overflow:hidden}
 .smap .cell .sub{font-size:11px;color:#9aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin-top:3px}
 .smap .hdr .cell{min-height:0;padding:0 6px 2px;color:#9aa;font-size:12px;line-height:1.2}.smap .hdr .cell small{color:#667;font-size:10px}
 .smap .cell.sys{background:#2b2f37;color:#c8ccd4}.smap .cell.ram{background:#2a3a2b;color:#9fd49f}.smap .cell.phys{background:#274a2b;color:#9fd49f}
 .smap .cell.empty{border:1px dashed #3a4354;color:#5c6577}.smap .cell.empty button{padding:0 12px;font-size:15px;margin:0;line-height:22px;background:#20242c;color:#7ec8ff;border-radius:6px}
 .smap .cell.unk{border:1px solid #2a2f38;color:#889}
-.smap .cell.cart{background:#27394a;color:#7ec8ff;font-weight:600}.smap .cell.cart .sub{color:#9ab;font-weight:400}.smap .cell.cart button{padding:1px 8px;font-size:11px;margin:0 0 0 8px;vertical-align:1px}
-@media (max-width:480px){.smap{font-size:12px}.smap .rl{flex-basis:52px}.smap .cell{padding:4px 3px}}
+.smap .cell.cart{background:#27394a;color:#7ec8ff;font-weight:600}.smap .cell.cart .sub{color:#9ab;font-weight:400;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.6}.smap .cell.cart button{padding:1px 8px;font-size:11px;margin:0 0 0 8px;vertical-align:1px}
+@media (max-width:480px){.smap{font-size:12px}.smap .hdr,.smap .row{grid-template-columns:60px repeat(4,minmax(0,1fr))}.smap .cell{padding:4px 3px}.smap .rl small{display:none}.smap .rl .rn{flex-direction:column;align-items:flex-start;gap:3px}.smap .rl .rn span{min-width:0}.smap .rl button{padding:1px 5px}}
 #fdcfg .segrow{min-height:40px;box-sizing:border-box;margin:2px 0}
+#prows .prow{position:relative;background:#262b35;border-radius:6px;min-height:30px;margin:3px 0;padding:3px 4px}#prows .prow.drag{opacity:.5}#prows .prow.over{box-shadow:0 -2px 0 #7ec8ff}#prows .prow a{flex:1 1 auto;color:#e8e8e8;text-decoration:none;padding:4px 0}#prows .prow a:hover{color:#7ec8ff}
 #fdcfg .vrow{position:relative;background:#20242c;border-radius:6px;min-height:28px;margin:0}#fdcfg .vrow.drag{opacity:.5}#fdcfg .vrow.over{box-shadow:0 -2px 0 #7ec8ff}
 .grip{cursor:grab;color:#6b7386;font-size:18px;padding:0 8px 0 2px;user-select:none;touch-action:none;line-height:1}.grip:active{cursor:grabbing}
 .tag.hdd{background:#3d2f4a;color:#d8a8ff}
@@ -105,20 +107,24 @@ body.stale #info,body.stale #info2,body.stale #fdd,body.stale #slots,body.stale 
 .spin{width:16px;height:16px;border:2px solid #4a5568;border-top-color:#7ec8ff;border-radius:50%;animation:spin .8s linear infinite;flex:0 0 16px}@keyframes spin{to{transform:rotate(360deg)}}
 #pickmodal{z-index:22}#viewmodal{z-index:23}#askmodal{z-index:27}
 @media (max-width:480px){.segrow .lbl{flex:0 0 100%;min-width:0;margin-bottom:2px}.drv{flex-wrap:wrap;row-gap:4px}}
+#rsfloat{position:fixed;top:10px;right:12px;z-index:28;display:none;flex-direction:column;align-items:flex-end;gap:6px;background:#3a2a1a;border:1px solid #ffb0a0;color:#ffd0c0;border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0008}#rsfloat button{margin:0;padding:4px 10px;font-size:12px;background:#ffb0a0;color:#2a1410;border:0;border-radius:6px;font-weight:600;white-space:nowrap}#rsfloat button:hover{background:#ffc8b8}@media (max-width:480px){#rsfloat{top:48px}}
 #msg{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#333c;padding:8px 16px;border-radius:6px;display:none;z-index:30}#msg.err{background:#b3232ae6;color:#fff;font-weight:600}
 </style>
 </head>
 <body>
 <header><h1 id="ttl">VZ80<span id="hname"></span></h1><span id="wifi"></span></header>
+<div id="rsfloat"><span>再起動が必要です</span><button onclick="rebootDlg()" title="vz80 を再起動し、MSX を BIOS から起動し直します">MSX を再起動</button></div>
 <main>
 <div id="offline" class="offline"></div>
+<div id="addrwarn" class="card" style="display:none;border:1px solid #ff8070;background:#3a1a16;margin:10px 0 0"><b style="font-size:1.15em">MSX 本体の再起動が必要です。電源を切って 10 秒ほど待ってから電源を入れ直してください。</b></div>
 <div style="display:flex;gap:10px;align-items:stretch;flex-wrap:wrap"><div class="card" style="flex:1 1 min(300px,100%);margin:10px 0 0"><h2>VZ80 情報</h2><div id="info" class="info"></div></div><div class="card" style="flex:1 1 min(300px,100%);margin:10px 0 0"><h2>MSX 情報</h2><div id="info2" class="info"></div></div></div>
 <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
 <div style="flex:1 1 min(380px,100%);display:flex;flex-direction:column;gap:10px;margin:10px 0 0"><div class="card" style="margin:0"><h2>CPU 設定</h2>
 <div class="segrow"><span class="lbl">速度</span><span class="seg" id="segspeed"><button data-v="0" onclick="cfg('speed',0)" title="実機の Z80 と同じ 3.58 MHz 相当">MSX2</button><button data-v="2" onclick="cfg('speed',2)" title="turboR（R800）相当: 3.58 MHz の約 5.4 倍">turboR</button><button data-v="1" onclick="cfg('speed',1)" title="制限なし（150 MHz で約 9 倍）">Max</button></span></div>
 <div class="meta" id="cfginfo"></div>
+<div class="segrow" style="margin-top:8px"><span class="lbl">機種</span><span class="seg" id="segmachine"><button data-v="0" onclick="cfg('machine',0)" title="HB-F1XDJ のまま（内蔵 ROM をそのまま使う）">MSX2</button><button data-v="1" onclick="cfg('machine',1)" title="turboR の BIOS を載せ、S1990・タイマ・PCM ポートを用意します（吸い出した ROM が必要）">turboR</button></span><button id="trbtn" class="x" onclick="trDlg()" title="turboR の ROM の状態（押すと詳細）" style="display:none;font-size:14px;font-weight:bold;border:1px solid #3a4354;border-radius:50%;width:22px;height:22px;line-height:20px;padding:0;text-align:center;margin-left:8px;color:#9aa">…</button></div>
 <details style="margin-top:8px"><summary class="meta" style="cursor:pointer">詳細</summary>
-<div class="segrow" style="margin-top:6px"><span class="lbl">VDP アクセス間隔</span><span class="seg small" id="segvdp"><button data-v="6" onclick="cfg('vdpgap',6)">6 µs</button><button data-v="7" onclick="cfg('vdpgap',7)">7 µs</button><button data-v="8" onclick="cfg('vdpgap',8)">8 µs</button><button data-v="12" onclick="cfg('vdpgap',12)">12 µs</button></span></div>
+<div class="segrow" style="margin-top:6px"><span class="lbl">VDP アクセス間隔</span><span class="seg small" id="segvdp"><button data-v="6" onclick="cfg('vdpgap',6)">6 μs</button><button data-v="7" onclick="cfg('vdpgap',7)">7 μs</button><button data-v="8" onclick="cfg('vdpgap',8)">8 μs</button><button data-v="12" onclick="cfg('vdpgap',12)">12 μs</button></span></div>
 <div class="meta">VDP のポートに続けてアクセスするときの最小間隔です。短いほど画面書き換えが速くなりますが、短すぎると VDP が取りこぼして画面が乱れたり止まったりします。</div>
 <div class="segrow" style="margin-top:14px"><span class="lbl">RP2350 クロック</span><span class="seg small" id="segclk"><button data-v="150" onclick="cfg('sysclk',150)">150 MHz</button><button data-v="200" onclick="cfg('sysclk',200)">200 MHz</button><button data-v="250" onclick="cfg('sysclk',250)">250 MHz</button><button data-v="300" onclick="cfg('sysclk',300)">300 MHz</button></span></div>
 <div class="meta">次の起動から有効になります。起動に失敗した場合は自動で 150 MHz に戻ります。</div>
@@ -127,15 +133,24 @@ body.stale #info,body.stale #info2,body.stale #fdd,body.stale #slots,body.stale 
 </details></div>
 <div class="card" style="margin:0"><h2>ドライブ設定</h2>
 <div id="fdcfg"></div>
-<div class="meta" style="margin-top:12px"><span class="tag virt sm">仮想</span>に設定したドライブには SD カードのディスクイメージをマウントできます。<span class="tag phys sm">内蔵</span>は 1 台につきいずれかのドライブ 1 台にのみ割り当てられます。<br><span style="display:block;height:8px"></span>FDC が WD2793 の場合、内蔵ドライブに関する設定もできます。内蔵ドライブの A と B を両方「なし」にすると内蔵ディスク ROM ごと無効になり、メモリが約 1.6 KB 空きます。ゲームなどを Nextor から起動したい場合で、メモリが不足する場合に使用します。</div></div></div>
-<div class="card" style="flex:0 1 220px;margin:10px 0 0"><h2>システム設定</h2>
+<div class="meta" style="margin-top:12px"><span class="tag virt sm">仮想</span>に設定したドライブには SD カードのディスクイメージをマウントできます。<span class="tag phys sm">内蔵</span>は 1 台につきいずれかのドライブ 1 台にのみ割り当てられます。<br><span style="display:block;height:8px"></span>FDC が WD2793 の場合、内蔵ドライブに関する設定もできます。内蔵ドライブの A と B を両方「なし」にすると内蔵ディスク ROM ごと無効になり、メモリが約 1.6 KB 空きます。ゲームなどを Nextor や DOS 1 から起動したい場合で、メモリが不足する場合に使用します。</div></div></div>
+<div style="flex:0 1 220px;display:flex;flex-direction:column;gap:10px;margin:10px 0 0"><div class="card" style="margin:0"><h2>システム設定</h2>
 <button onclick="nameDlg()" title="Web UI や近くの機器一覧に表示される名前を設定します" style="display:block;width:100%;margin:6px 0">ホスト名を設定</button>
+<button onclick="presetDlg()" title="CPU 設定・turboR 設定・ドライブ構成・マウント状態をまとめて保存し、あとで呼び出します" style="display:block;width:100%;margin:6px 0">プリセット</button>
+<button onclick="romTypesDlg()" title="キャッシュにある ROM のマッパ種別と、その根拠（データベース / 学習 / 手動）。手で直せます" style="display:block;width:100%;margin:6px 0">ROM 認識</button>
 <button onclick="locDlg()" title="基板の LED を点灯させます" style="display:block;width:100%;margin:6px 0">この機器を探す</button>
 <button onclick="rebootDlg()" title="vz80 を再起動し、MSX を BIOS から起動し直します" style="display:block;width:100%;margin:6px 0">MSX を再起動</button><div id="restartnote" class="meta" style="display:none;color:#ffb0a0;text-align:left;margin:5px 0 6px">再起動が必要です<br>（変更は再起動後に反映されます）</div></div>
+<div class="card" id="scccard" style="margin:0;display:none"><h2>SCC 設定</h2>
+<div class="meta" id="sccinfo" style="text-align:left;margin:4px 0 8px"></div>
+<div id="sccbox" class="segrow" style="margin-top:4px;flex-wrap:nowrap"><span class="lbl" style="min-width:0;flex:0 0 auto;margin-right:8px">音量</span><input type="range" id="sccvol" min="50" max="400" step="10" value="350" style="flex:1 1 60px;min-width:0;width:60px" oninput="$('#sccvolv').textContent=this.value+' %'" onchange="cfg('sccvol',this.value)" title="SCC（J3 から出る音）の音量。内蔵 PSG との釣り合い用。HB-F1XDJ では 350 % 前後"><span id="sccvolv" style="flex:0 0 auto;width:3.6em;text-align:right">100 %</span></div>
+<div class="meta" style="text-align:left;margin-top:8px"><b>snatcher.rom</b> または <b>sdsnatcher.rom</b> をスロットにマウントすると、SCC-I と 64 KB RAM を使えます。</div></div><div class="card" id="fmcard" style="margin:0;display:none"><h2>FM 音源設定</h2>
+<div class="meta" id="fminfo" style="text-align:left;margin:4px 0 8px"></div>
+<div class="segrow"><span class="seg" id="segfm"><button data-v="0" onclick="cfg('fm',0)" title="本体のスロットに MSX-MUSIC の ROM があれば本体の FM 音源、なければ vz80 が合成します">自動</button><button data-v="1" onclick="cfg('fm',1)" title="ポート 7Ch / 7Dh への書き込みを本体の FM 音源（YM2413）に渡します">本体</button><button data-v="2" onclick="cfg('fm',2)" title="vz80 が YM2413 を合成して J3 から出します。本体の FM 音源には書き込みを渡しません">vz80</button></span></div>
+<div id="fmbox" class="segrow" style="margin-top:4px;flex-wrap:nowrap"><span class="lbl" style="min-width:0;flex:0 0 auto;margin-right:8px">音量</span><input type="range" id="fmvol" min="50" max="400" step="10" value="350" style="flex:1 1 60px;min-width:0;width:60px" oninput="$('#fmvolv').textContent=this.value+' %'" onchange="cfg('fmvol',this.value)" title="vz80 が合成する FM 音源（J3 から出る音）の音量。内蔵 PSG との釣り合い用"><span id="fmvolv" style="flex:0 0 auto;width:3.6em;text-align:right">100 %</span></div></div></div>
 </div>
 <div class="card"><h2>ドライブ</h2><div id="fdd"></div></div>
 <div class="card"><h2>スロット</h2><div id="slots"></div></div>
-<div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center">画面 <span style="display:flex;align-items:center;gap:8px"><span class="meta" id="scrinfo" style="margin:0"></span><button id="savepng2" onclick="savePng(2)" class="ico" style="display:none" title="縦 2 倍で PNG を保存（512 ドットのモードはピクセルが縦長なので、縦を 2 倍にすると正しい縦横比になります）" aria-label="縦 2 倍で PNG を保存"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="12" height="10" rx="1"/><path d="M20 3v18"/><polyline points="17 6 20 3 23 6"/><polyline points="17 18 20 21 23 18"/></svg></button><button onclick="savePng()" class="ico" title="画面を PNG で保存" aria-label="PNG で保存"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M4 17v3h16v-3"/></svg></button></span></h2>
+<div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center">画面 <span style="display:flex;align-items:center;gap:8px"><span class="meta" id="scrinfo" style="margin:0"></span><button id="savepng2" onclick="savePng(2)" class="ico" style="display:none" title="縦 2 倍で PNG を保存（512 ドットのモードはピクセルが縦長なので、縦を 2 倍にすると正しい縦横比になります）" aria-label="縦 2 倍で PNG を保存"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="12" height="10" rx="1"/><path d="M20 3v18"/><polyline points="17 6 20 3 23 6"/><polyline points="17 18 20 21 23 18"/></svg></button><button onclick="savePng()" class="ico" title="画面を PNG で保存" aria-label="PNG で保存"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M4 17v3h16v-3"/></svg></button><button onclick="scrBig()" class="ico" title="画面を大きく表示します（キー入力はそのまま MSX に送ります）" aria-label="拡大"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button></span></h2>
 <canvas id="scr" width="320" height="240"></canvas>
 <div style="display:flex;gap:6px;align-items:center;margin-top:12px"><input type="text" id="scrkey" placeholder="キーを送信" style="flex:1;min-width:0"><label class="chk" style="margin:0;white-space:nowrap"><input type="checkbox" id="scrent" checked> 最後に Enter を追加する</label><button onclick="sendKeys()">送信</button></div>
 <div class="segrow" style="margin-top:6px"><span class="lbl">更新</span><span class="seg" id="segfps"><button data-v="200" onclick="setFps(200)">5 fps</button><button data-v="500" onclick="setFps(500)">2 fps</button><button data-v="1000" onclick="setFps(1000)">1 fps</button><button data-v="0" onclick="setFps(0)">停止</button></span><button onclick="fullFrame()" title="VRAM 全体を取り直します">再取得</button><button onclick="snapshot()" title="CPU を一時停止して VDP から VRAM を読み戻します（VDP コマンドで描かれた内容も反映）">VRAM から描画</button></div>
@@ -145,19 +160,19 @@ body.stale #info,body.stale #info2,body.stale #fdd,body.stale #slots,body.stale 
 <h2 style="display:flex;justify-content:space-between;align-items:center">SDカードブラウザ <label class="chk" style="margin:0;font-weight:normal"><input type="checkbox" id="showall" onchange="ls()"> すべて表示</label></h2>
 <div id="crumb"></div>
 <div id="files" class="files"></div>
-<div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px">
-<div id="dropzone" class="dropzone"><input type="file" id="up" multiple> <button onclick="upload()">アップロード</button><div class="meta">ここにファイルをドロップしてもアップロードできます</div></div>
-<span style="display:flex;flex-direction:column;gap:6px"><button onclick="newImgDlg()" style="white-space:nowrap;margin:0">イメージ作成</button><button onclick="mkdirDlg()" style="white-space:nowrap;margin:0">フォルダ作成</button><button onclick="cacheDlg()" style="white-space:nowrap;margin:0" title="キャッシュに取り込んであるイメージの一覧と削除">キャッシュ</button></span>
+<div class="sdtools" style="display:flex;gap:10px;align-items:flex-start;margin-top:10px">
+<div id="dropzone" class="dropzone"><input type="file" id="up" multiple> <button onclick="upload()">アップロード</button> <button onclick="$('#updir').click()">フォルダをアップロード</button><input type="file" id="updir" webkitdirectory multiple style="display:none" onchange="uploadDir()"><div class="meta">ここにファイルやフォルダをドロップしてもアップロードできます</div></div>
+<span class="sdbtns" style="display:flex;flex-direction:column;gap:6px"><button onclick="newImgDlg()" style="white-space:nowrap;margin:0">イメージ作成</button><button onclick="mkdirDlg()" style="white-space:nowrap;margin:0">フォルダ作成</button><button onclick="cacheDlg()" style="white-space:nowrap;margin:0" title="基板のフラッシュにあるイメージの一覧と削除">キャッシュ</button></span>
 </div>
-<div class="meta" style="margin-top:8px">ディスクイメージ (.dsk / .hdd) や ROM イメージ (.rom) をクリックするとマウント先を選べます。マウントしたイメージは基板のキャッシュに取り込まれ（名前の横の青い点）、仮想ドライブへの書き込みは SD カードのファイルに書き戻されます。</div>
+<div class="meta" style="margin-top:8px">ディスクイメージ (.dsk / .hdd) をクリックすると中身を見られます（マウントは右上の「マウント…」から）。ROM イメージ (.rom) をクリックするとマウント先を選べます。フロッピーと ROM のイメージはマウント時に基板のフラッシュへ丸ごと取り込まれ、ハードディスクのイメージは使った部分だけが 64 KB 単位でフラッシュに載ります（名前の横の青い点）。仮想ドライブへの書き込みは SD カードのファイルに書き戻されます。</div>
 </div>
 <div class="card"><h2>ファームウェア</h2>
 <div class="meta" id="fwinfo">パッケージ (.vzp) を選んでください</div>
 <p><input type="file" id="fwfile" accept=".vzp" onchange="fwPick()">
 <button class="warn" id="fwapply" onclick="fwApply()" disabled>適用+再起動</button></p>
 <div id="trial" style="display:none;margin:8px 0;padding:10px;border:1px solid #d9a441;border-radius:6px"><div id="trialtxt" style="margin-bottom:8px"></div>
-<div style="display:flex;gap:8px"><button class="warn" onclick="promote()">昇格（この版に確定）</button><button onclick="rollback()">元に戻す</button></div></div>
-<div class="meta">更新後は MSX がリセットされ、新しい版が「テスト起動」で起動します。問題なく 20 秒動けば自動で確定します（「昇格」で今すぐ確定、「元に戻す」や電源の入れ直しで元の版に戻ります）。</div>
+<div style="display:flex;gap:8px"><button class="warn" onclick="promote()">この版に確定</button><button onclick="rollback()">元に戻す</button></div></div>
+<div class="meta">更新後は MSX がリセットされ、新しい版が「テスト起動」で起動します。問題なく 20 秒動けば自動で確定します（「この版に確定」で今すぐ確定、「元に戻す」や電源の入れ直しで元の版に戻ります）。</div>
 </div>
 <div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center">近くの機器 <button onclick="peersPoll(true)" class="ico" title="再スキャン" aria-label="再スキャン"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><polyline points="20 4 20 10 14 10"/></svg></button></h2>
 <div id="near" class="meta">(検索中...)</div></div>
@@ -179,6 +194,7 @@ body.stale #info,body.stale #info2,body.stale #fdd,body.stale #slots,body.stale 
 <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button onclick="hide('rebootmodal')">キャンセル</button><button class="warn" onclick="rebootGo()">再起動</button></div></div></div>
 <div id="pickmodal" class="modal"></div>
 <div id="viewmodal" class="modal"></div>
+<div id="scrmodal" class="modal" style="background:#000d;z-index:24;flex-direction:column;gap:8px"><div id="scrbighdr" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px;width:min(96vw,1200px)"><span id="scrbigname" class="meta" style="margin:0;white-space:nowrap"></span><span id="scrbignote" class="meta" style="margin:0;flex:1 1 auto;text-align:center" title="カーソル・スペース・Enter・ESC・BS・TAB・F1〜F5・英数字記号・Shift・Ctrl・テンキー">キー入力はそのまま MSX に送ります（Alt = GRAPH、F8 = STOP）</span><span style="display:flex;align-items:center;gap:10px;margin-left:auto"><span class="seg small" id="segbigfps" title="拡大中の画面の更新間隔。画面の変化が大きいときは転送が追いつかず自動的に遅くなります"><button data-v="33" onclick="setBigFps(33)">30 fps</button><button data-v="66" onclick="setBigFps(66)">15 fps</button><button data-v="200" onclick="setBigFps(200)">5 fps</button><button data-v="500" onclick="setBigFps(500)">2 fps</button></span><button onclick="scrSmall()" style="white-space:nowrap">閉じる</button></span></div><div id="scrbigbox"></div></div>
 <div id="askmodal" class="modal"></div>
 <div id="ctxmenu"></div>
 <div id="progmodal" class="modal"><div class="pickbox"><div style="display:flex;justify-content:space-between;align-items:center"><h2>ファームウェア更新</h2><button class="x" id="progx" onclick="hide('progmodal')" disabled>&times;</button></div><div id="progbar"><div id="progfill"></div></div><div id="proglog"></div></div></div>
@@ -188,7 +204,7 @@ const $=s=>document.querySelector(s);
 if(location.hash.includes('&details'))addEventListener('DOMContentLoaded',()=>document.querySelectorAll('details').forEach(d=>d.open=true));
 if(location.hash.includes('&overflow'))setTimeout(()=>{const W=document.documentElement.clientWidth;const out=[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>W+1).map(e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(e.className&&typeof e.className==='string'?'.'+e.className.split(' ').slice(0,2).join('.'):'')+':'+Math.round(e.getBoundingClientRect().right-W));const c=document.querySelector('#con');c.textContent='vw='+W+' iw='+innerWidth+' dpr='+devicePixelRatio+' mq480='+matchMedia('(max-width:480px)').matches+' main='+Math.round(document.querySelector('main').getBoundingClientRect().width)+' scrollW='+document.documentElement.scrollWidth+'\n'+out.slice(0,40).join('\n')},6000);   // screenshot tests: hold the load event so the dialog is open when Chrome captures
 
-function msg(t){const m=$('#msg');t=String(t).trim();const err=/^(err\b|error\b|failed\b|失敗|取得失敗)/i.test(t);if(err)t=t.replace(/^err:?\s*/i,'');   // server replies start with "err ": show them red without the prefix
+function msg(t){const m=$('#msg');t=String(t).trim();const err=/^(err\b|error\b|failed\b|失敗|取得失敗|確定に失敗|VZ80が応答しません)/i.test(t);if(err)t=t.replace(/^err:?\s*/i,'');   // server replies start with "err ": show them red without the prefix
  m.textContent=t;m.classList.toggle('err',err);m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display='none',err||t.length>40?6000:2500)}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hex=(v,n)=>(v>>>0).toString(16).toUpperCase().padStart(n,'0');
@@ -199,10 +215,14 @@ const show=id=>$('#'+id).style.display='flex', hide=id=>$('#'+id).style.display=
 let reqChain=Promise.resolve();
 function serial(fn){const p=reqChain.then(fn,fn);reqChain=p.then(()=>{},()=>{});return p}
 const rawFetch=window.fetch.bind(window);
-window.fetch=(u,o)=>typeof u==='string'&&u.startsWith('/')?serial(async()=>{const r=await rawFetch(u,o);const b=await r.arrayBuffer();return new Response(b,{status:r.status,statusText:r.statusText,headers:r.headers})}):rawFetch(u,o);
-async function api(c){const r=await fetch('/api/cmd',{method:'POST',body:c});return await r.text()}
+// o.timeout (ms): abort a request that hangs (a half-open connection after a sleep or a Wi-Fi drop would
+// otherwise block the queue for good). The timer starts when the request is actually sent, not when queued.
+window.fetch=(u,o)=>typeof u==='string'&&u.startsWith('/')?serial(async()=>{let tm=null;if(o&&o.timeout){const ac=new AbortController();tm=setTimeout(()=>ac.abort(),o.timeout);o=Object.assign({},o,{signal:ac.signal})}
+ try{const r=await rawFetch(u,o);const b=await r.arrayBuffer();return new Response(b,{status:r.status,statusText:r.statusText,headers:r.headers})}finally{if(tm)clearTimeout(tm)}}):rawFetch(u,o);
+const POLL_MS=15000;   // polling requests: the ESP answers /api/cmd within 10 s (link_command timeout) or not at all
+async function api(c,ms){const r=await fetch('/api/cmd',{method:'POST',body:c,timeout:ms||20000});return await r.text()}
 // ---- SD card / cache / mounts ---------------------------------------------------------------
-const TN={0:'自動判別',1:'プレーン',2:'ASCII 8K',3:'ASCII 16K',4:'コナミ',5:'コナミ SCC',9:'ディスク'};
+const TN={0:'自動判別',1:'プレーン',2:'ASCII 8K',3:'ASCII 16K',4:'コナミ',5:'コナミ SCC',6:'SCC-I（スナッチャー）',7:'SCC-I（SD スナッチャー）',8:'Panasonic（turboR ファーム）',9:'ディスク',11:'ASCII 8K + SRAM',12:'ASCII 16K + SRAM',13:'R-Type'};
 const IC_FD='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12l4 4v12H4z"/><path d="M8 4v5h7V4"/><rect x="8" y="14" width="8" height="6"/></svg>';
 const IC_ROM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v13l-2 5H8l-2-5z"/><path d="M9 7h6M9 11h6"/></svg>';
 const IC_DIR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h6l2 2h10v11H3z"/></svg>';
@@ -217,12 +237,13 @@ const segS=(id,v)=>document.querySelectorAll('#'+id+' button').forEach(b=>b.clas
 const cached=p=>cat.entries.find(e=>e.path===p);
 const entName=i=>{const e=cat.entries.find(x=>x.i===i);return e?base(e.path):'#'+i};
 const entKind=i=>{const e=cat.entries.find(x=>x.i===i);return e?(e.size===737280?'2DD':e.size===368640?'1DD':e.tname==='hdd'?(e.size/1048576).toFixed(0)+' MB':(e.size/1024|0)+' KB'):''};
-function mountedAt(p){const e=cached(p);if(!e)return[];const r=[];fdst.drives.forEach(d=>{if(d.shelf===e.i)r.push(driveLetter(d.drive))});cartst.slots.forEach(x=>{if(x.set&&x.shelf===e.i)r.push(String(x.slot))});return r}
+function mountedAt(p){const e=cached(p);if(!e)return[];const r=[];fdst.drives.forEach(d=>{if(d.shelf===e.i)r.push(driveLetter(d.drive))});cartst.slots.forEach(x=>{if(x.set&&x.shelf===e.i)r.push(String(x.slot))});return r}   // labels for display (Nextor letters)
+function mountTargets(p){const e=cached(p);if(!e)return[];const r=[];fdst.drives.forEach(d=>{if(d.shelf===e.i)r.push(d.drive)});cartst.slots.forEach(x=>{if(x.set&&x.shelf===e.i)r.push(String(x.slot))});return r}   // API targets (A, B, V1.., cells)
 async function post(url){const r=await fetch(url,{method:'POST'});return(await r.text()).trim()}
 async function refreshState(){try{cat=JSON.parse(await api('shelf'));fdst=JSON.parse(await api('fd'));cartst=JSON.parse(await api('cart'));smap=JSON.parse(await api('slotmap'))}catch(e){}renderFdd();renderSlots()}
 const INFO_KEYS=['ファームウェア','基板バージョン','RP2350','ホスト名','SD カード','Wi-Fi MACアドレス','IPアドレス'],INFO2_KEYS=['RAM','VRAM','FDC','クロック周波数','稼働時間'];
 function infoPlaceholder(){if(!$('#info').innerHTML)$('#info').innerHTML=INFO_KEYS.map(k=>'<span>'+k+'</span><span class="dim">…</span>').join('');if(!$('#info2').innerHTML)$('#info2').innerHTML=INFO2_KEYS.map(k=>'<span>'+k+'</span><span class="dim">…</span>').join('')}
-function setStale(on,txt){stale=on;document.body.classList.toggle('stale',on);const b=$('#offline');b.style.display=on?'block':'none';if(on)b.textContent=txt}
+function setStale(on,txt){stale=on;document.body.classList.toggle('stale',on);const b=$('#offline');b.style.display=on?'block':'none';if(on){b.textContent=txt;$('#rsfloat').style.display='none'}}
 const MODE_TAG={physical:'<span class="tag phys">内蔵</span>',physical2:'<span class="tag phys">内蔵2</span>',virtual:'<span class="tag virt">仮想</span>',none:'<span class="tag none">なし</span>'};
 const two=()=>fdst.phys_drives>=2, modeKey=d=>d.mode==='physical'&&d.hw===1?'physical2':d.mode;
 const kindTag=d=>d.kind==='hdd'?'<span class="tag hdd">仮想HDD</span>':d.kind==='fdd'?'<span class="tag virt">仮想FDD</span>':two()&&d.mode==='physical'?'<span class="tag phys">内蔵'+(d.hw+1)+'</span>':d.mode==='virtual'?'<span class="tag virt">仮想FDD</span>':MODE_TAG[d.mode];
@@ -240,8 +261,14 @@ function msxDrives(){
   for(let i=0;i<n;i++)out.push({letter:String.fromCharCode(65+L++),internal,unit:i,cart,slot})}
  return out;
 }
-// Is a Nextor (external disk ROM) there: registered in DRVTBL now, or mounted in a slot for the next start
-const nextorCart=()=>cartst.slots.find(x=>x.set&&/nextor/i.test(entName(x.shelf)));
+// ---- disk system: Nextor or the DOS 1 kernel, one ROM in a slot cell (fixed file names in /vz80) ----
+// names: the files accepted in /vz80 (the first one found wins; dsysHave() resolves `path`); re: how a mounted cart is recognised by name
+// Nextor: type 3 = ASCII 16K said explicitly. With 自動判別 the run-time mapper learning once rewrote it to ASCII 8K next to the turboR firmware (its Panasonic mapper writes 6800h/7800h) and Nextor stopped booting (2026-11-12).
+const DSYS={nextor:{names:['nextor-vz80.rom'],path:'/vz80/nextor-vz80.rom',re:/nextor/i,type:3,name:'Nextor'},dos1:{names:['DOS1.ROM','VZ80DOS1.ROM'],path:'/vz80/DOS1.ROM',re:/dos1.*\.rom$/i,type:1,name:'DOS 1'}};
+const dsysCart=k=>cartst.slots.find(x=>x.set&&DSYS[k].re.test(entName(x.shelf)));   // mounted now or for the next start
+const nextorCart=()=>dsysCart('nextor')||dsysCart('dos1');
+function dsysSel(){return dsysCart('nextor')?'nextor':dsysCart('dos1')?'dos1':'none'}
+// Is an external disk ROM there: registered in DRVTBL now, or mounted in a slot for the next start
 function nextorPresent(){const md=msxDrives();return !!((md&&md.some(r=>!r.internal))||nextorCart())}
 function fdSeg(u){const d='AB'[u],t=two();return '<span class="seg" id="segfd'+d+'"><button data-v="physical" onclick="fdMode(\''+d+'\',\'physical\')">'+(t?'内蔵1':'内蔵')+'</button>'+(t?'<button data-v="physical2" onclick="fdMode(\''+d+'\',\'physical2\')">内蔵2</button>':'')+'<button data-v="virtual" onclick="fdMode(\''+d+'\',\'virtual\')">仮想</button><button data-v="none" onclick="fdMode(\''+d+'\',\'none\')">なし</button></span>'}
 // Rows shared by the drive settings and the drive card, in MSX letter order: the Nextor rows (kind fdd /
@@ -252,7 +279,7 @@ function fdRows(){
  const md=msxDrives(),rows=[],rw=rowUnits(),nx=nextorPresent();
  const ext=md?md.filter(r=>!r.internal):[],ints=md?md.filter(r=>r.internal):[];
  const live=md&&!fdst.restart&&ext.length===rw.length;
- const sub=r=>{const c=r&&r.cart;return c?entName(c.shelf):(nextorCart()?entName(nextorCart().shelf):'Nextor')};
+ const sub=r=>{const c=r&&r.cart;return c?entName(c.shelf):(nextorCart()?entName(nextorCart().shelf):'ディスクシステム')};
  let L=0;
  if(nx)rw.forEach((d,i)=>{const r=live?ext[i]:null;rows.push({letter:r?r.letter:String.fromCharCode(65+L),kind:d.kind,unit:i,cell:r&&r.cart?String(r.cart.slot):(nextorCart()?String(nextorCart().slot):null),sub:sub(r)});L++});
  const hideUnseen=!!(md&&fdst.ext_master&&fdst.int_count===1);   // Nextor first and the disk ROM registered one drive: its second unit stays out of sight
@@ -266,13 +293,15 @@ function driveLetter(drive){const r=fdRows().find(x=>{const d=rowUnit(x);return 
 function renderFdd(){
  const rows=fdRows(),nx=nextorPresent(),rw=rowUnits();
  let cfg='';
+ {const ds=dsysSel(),dsc=nextorCart();
+  cfg+='<div class="segrow" style="margin-bottom:10px"><span class="lbl">ディスクシステム</span><span class="seg" id="segdsys"><button data-v="1" onclick="dsysSet(\'nextor\')" title="Nextor（MSX-DOS 2 互換）: 仮想 FDD と仮想 HDD をドライブにします">Nextor</button><button data-v="2" onclick="dsysSet(\'dos1\')" title="MSX-DOS 1 互換カーネル: 仮想 FDD を A: と B: にします。固定番地にロードするディスクゲーム向け（tools/dos1）">DOS 1</button><button data-v="0" onclick="dsysSet(\'none\')" title="外付けのディスク ROM を挿しません">なし</button></span><small class="dim" style="flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(dsc?'スロット '+esc(dsc.slot)+' · '+esc(entName(dsc.shelf)):'')+'</small></div>';}
  if(nx){
   cfg+='<div id="vrows">'+rows.filter(r=>r.kind!=='internal').map(r=>{const d=rowUnit(r);return '<div class="segrow vrow" data-i="'+r.unit+'"><span class="grip" title="ドラッグで並べ替え">≡</span><span class="lbl" style="min-width:86px;margin-right:8px">ドライブ '+esc(r.letter)+'</span>'+kindTag(d)+'<small class="dim" style="margin-left:14px;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(r.sub)+'</small><button onclick="vdDel('+(r.unit+1)+',\''+esc(r.letter)+'\',\''+esc(r.cell||'')+'\')" style="margin-left:10px;padding:2px 9px;font-size:12px">削除</button></div>'}).join('')+'</div>';
  }
  // the add buttons are always there: without a Nextor, the first one inserts nextor-vz80.rom (slot choice)
- cfg+='<div style="margin:'+(nx?'6px':'2px')+' 0 10px"><button onclick="vdAdd(\'fdd\')"'+(!nx||(fdst.fdd_free>0&&rw.length<fdst.vd_max)?'':' disabled')+' title="仮想フロッピーのドライブを足します（内蔵の仮想と合わせて 4 台まで）">仮想 FDD を追加</button><button onclick="vdAdd(\'hdd\')"'+(!nx||(fdst.hdd_free>0&&rw.length<fdst.vd_max)?'':' disabled')+' title="仮想ハードディスクのドライブを足します（48 MB まで、2 台まで）">仮想 HDD を追加</button></div>';
+ cfg+='<div style="margin:'+(nx?'6px':'2px')+' 0 10px"><button onclick="vdAdd(\'fdd\')"'+(!nx||(fdst.fdd_free>0&&rw.length<fdst.vd_max)?'':' disabled')+' title="仮想フロッピーのドライブを足します（内蔵の仮想と合わせて 4 台まで）">仮想 FDD を追加</button><button onclick="vdAdd(\'hdd\')"'+((!nx||(fdst.hdd_free>0&&rw.length<fdst.vd_max))&&dsysSel()!=='dos1'?'':' disabled')+' title="仮想ハードディスクのドライブを足します（2 台まで。イメージの大きさはキャッシュに縛られません。DOS 1 では使えません）">仮想 HDD を追加</button></div>';
  cfg+=rows.filter(r=>r.kind==='internal').map(r=>'<div class="segrow"><span class="lbl" style="min-width:104px;margin-right:8px">ドライブ '+esc(r.letter)+'</span>'+fdSeg(r.unit)+'<small class="dim" style="margin-left:14px">'+esc(r.sub)+'</small></div>').join('');
- $('#fdcfg').innerHTML=cfg;if(nx)initDrag();
+ $('#fdcfg').innerHTML=cfg;seg('segdsys',{nextor:1,dos1:2,none:0}[dsysSel()]);if(nx)initDrag();
  const exists=r=>{const d=rowUnit(r);return d&&r.letter!=='—'&&!(r.kind==='internal'&&d.mode==='none')};
  $('#fdd').innerHTML=rows.filter(exists).map(r=>{const d=rowUnit(r);const ok=r.kind!=='internal'||d.mode==='virtual';
   let h='<div class="drv"><span><div style="display:block"><span class="lbl" style="margin:0 8px 0 0">ドライブ '+esc(r.letter)+'</span>'+kindTag(d);
@@ -283,7 +312,7 @@ function renderFdd(){
 // ---- Nextor rows: add / delete / drag to reorder ----
 async function vdAdd(kind){if(!nextorPresent()){addVdrv(kind);return}run(null,async()=>{const r=await post('/api/vd?op=add&arg='+kind);return r.startsWith('ok')?'仮想 '+kind.toUpperCase()+' のドライブを追加しました。ドライブ文字は次の起動から反映されます':r})}
 async function vdDel(i,letter,cell){const d=rowUnits()[i-1];
- if(rowUnits().length<=1){const x=cell&&cartst.slots.find(s=>String(s.slot)===String(cell));const name=x?entName(x.shelf):base(NEXTOR_PATH);if(!await ask('ドライブを削除',esc(name)+' をアンマウントします。次の起動から反映されます。','アンマウント',true))return;if(cell)eject(cell);return}   // the last drive: Nextor itself goes
+ if(rowUnits().length<=1){const x=cell&&cartst.slots.find(s=>String(s.slot)===String(cell));const name=x?entName(x.shelf):(nextorCart()?entName(nextorCart().shelf):'ディスクシステム');if(!await ask('ドライブを削除',esc(name)+' をアンマウントします。次の起動から反映されます。','アンマウント',true))return;if(cell)eject(cell);return}   // the last drive: Nextor itself goes
  if(!await ask('ドライブを削除','ドライブ '+esc(letter)+'（'+(d&&d.kind==='hdd'?'仮想 HDD':'仮想 FDD')+'）を削除します。次の起動から反映されます。','削除',true))return;run(null,()=>post('/api/vd?op=del&arg='+i))}
 function initDrag(){
  const box=$('#vrows');if(!box)return;let drag=null,rows=null;
@@ -295,25 +324,39 @@ function initDrag(){
   if(order.join()===rows.map(r=>+r.dataset.i+1).join())return;run(null,async()=>{const r=await post('/api/vd?op=order&arg='+order.join(','));return r.startsWith('ok')?'並べ替えました。ドライブ文字は次の起動から反映されます':r})};
  box.addEventListener('pointerup',done);box.addEventListener('pointercancel',done);
 }
-const KIND={bios:['MAIN ROM','sys'],basic:['MAIN ROM','sys'],sub:['SUB ROM','sys'],kanji:['漢字 ROM','sys'],disk:['ディスク ROM','sys'],fm:['MSX-MUSIC','sys'],je:['MSX-JE','sys'],ram:['RAM','ram'],rom:['ROM','phys'],data:['ROM','phys'],zeros:['?','unk'],unknown:['?','unk'],empty:['','empty']};
+const FIRM_ROLE={firmware:'turboR 内蔵ソフト',title:'TITLE ROM',music:'MSX-MUSIC',rom:'ROM'};   // slot map: windows of the turboR firmware ROM
+const KIND={bios:['MAIN ROM','sys'],basic:['MAIN ROM','sys'],sub:['SUB ROM','sys'],kanji:['漢字 ROM','sys'],disk:['ディスク ROM','sys'],fm:['MSX-MUSIC','sys'],je:['MSX-JE','sys'],ram:['RAM','ram'],rom:['ROM','phys'],data:['ROM','phys'],zeros:['?','unk'],unknown:['?','unk'],hidden:['非表示','unk'],empty:['','empty']};   // hidden: a built-in ROM the turboR mode hides (the Sony MSX-JE at 0-3, FM-BASIC at 3-3)
 function cellName(sl,sub){return sl.exp?sl.p+'-'+sub.s:String(sl.p)}
-function slotRows(){const r=[];smap.slots.forEach(sl=>sl.subs.forEach(sub=>r.push({cell:cellName(sl,sub),p:sl.p,s:sub.s,pages:sub.pages,phys:sl.p===1||sl.p===2})));return r}
+function slotRows(){const r=[];smap.slots.forEach(sl=>sl.subs.forEach(sub=>r.push({cell:cellName(sl,sub),p:sl.p,s:sub.s,pages:sub.pages,phys:(sl.p===1||sl.p===2)&&sub.s===0,exp:!!sl.exp,vexp:!!sl.vexp})));return r}   // phys: the cartridge connector (p-0 of a virtually expanded slot 1 / 2 is still the connector)
 function renderSlots(){
  const rows=slotRows(),ADDR=['0000h','4000h','8000h','C000h'];
  let h='<div class="smap"><div class="hdr"><div class="rl"></div>'+[0,1,2,3].map(i=>'<div class="cell">ページ '+i+'<small>'+ADDR[i]+'〜</small></div>').join('')+'</div>';
  if(!rows.length){h+=['1','2'].map(c=>'<div class="row"><div class="rl">スロット '+c+'</div>'+'<div class="cell unk">…</div>'.repeat(4)+'</div>').join('')}
- rows.forEach(r=>{h+='<div class="row"><div class="rl">'+esc(r.cell)+(r.phys?'<small>カートリッジ</small>':'')+'</div>';
+ rows.forEach(r=>{const xb=(r.p===1||r.p===2)&&r.s===0?(r.vexp?'<button onclick="slotExpand('+r.p+',0)" title="スロット '+r.p+' の仮想拡張を解除します（'+r.p+'-1〜'+r.p+'-3 の ROM はアンマウント）">拡張解除</button>':!r.exp?'<button onclick="slotExpand('+r.p+',1)" title="スロット '+r.p+' を仮想的に拡張スロットにします（'+r.p+'-1〜'+r.p+'-3 に ROM をマウントできます）">拡張</button>':''):'';
+  h+='<div class="row"><div class="rl"><div class="rn"><span>'+esc(r.cell)+'</span>'+xb+'</div>'+(r.phys?'<small>カートリッジ</small>':'')+'</div>';
   for(let pg=0;pg<4;pg++){const c=r.pages[pg];
+   if(c.k==='firm'){let n=1;while(pg+n<4&&r.pages[pg+n].k==='firm'&&r.pages[pg+n].role===c.role)n++;
+    h+='<div class="cell sys" style="grid-column:span '+n+'" title="'+esc(entName(c.shelf))+'"><span>'+esc(FIRM_ROLE[c.role]||'ROM')+'</span><span class="sub">'+esc(entName(c.shelf))+(c.role==='firmware'?' · Panasonic（Cockpit / MSX-JE）':'')+'</span></div>';pg+=n-1;continue}
    if(c.k==='cart'){let n=1;while(pg+n<4&&r.pages[pg+n].k==='cart'&&r.pages[pg+n].shelf===c.shelf)n++;
-    h+='<div class="cell cart" style="flex:'+n+' 1 '+((n-1)*5)+'px" title="'+esc(entName(c.shelf))+'"><span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(entName(c.shelf))+'</span><span class="sub">'+TN[c.type]+' · '+pageBadges([...Array(n)].map((_,k)=>pg+k))+'<button onclick="ejectCart(\''+r.cell+'\')">アンマウント</button></span></div>';pg+=n-1;continue}
+    h+='<div class="cell cart" style="grid-column:span '+n+'" title="'+esc(entName(c.shelf))+'"><span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(entName(c.shelf))+'</span><span class="sub">'+(+c.type?TN[c.type]+' · ':'')+[...Array(n)].map((_,k)=>'<span class="pg">'+(pg+k)+'</span>').join('')+'<button onclick="ejectCart(\''+r.cell+'\')">アンマウント</button></span></div>';pg+=n-1;continue}   // type name only when set (not "自動判別"), the pages used as bare badges: a one-page cell (TITLE.ROM at 0-3) had no room for the button (2026-11-10)
    const [t,cls]=KIND[c.k]||['?','unk'];
    if(c.k==='empty')h+=pg<3?'<div class="cell empty"><button title="スロット '+r.cell+' のページ '+pg+' に ROM をマウント" onclick="cellPick(\''+r.cell+'\','+pg+')">＋</button></div>':'<div class="cell empty" title="ページ 3 の ROM は BIOS が見つけないので置けません"><span class="sub">空き</span></div>';
    else{const same=k=>k===c.k||(c.k==='bios'&&k==='basic');let n=1;while(pg+n<4&&same(r.pages[pg+n].k))n++;
-    h+='<div class="cell '+cls+'" style="flex:'+n+' 1 '+((n-1)*5)+'px"><span>'+(r.phys&&cls==='phys'?'カートリッジ':t)+'</span><span class="sub">'+(c.k==='je'?'内蔵 ROM':cls==='sys'?'内蔵 ROM（シャドウ）':cls==='ram'?'メインメモリ（シャドウ）':cls==='phys'?(r.phys?'実物':'内蔵 ROM'):'')+'</span></div>';pg+=n-1}}
+    h+='<div class="cell '+cls+'" style="grid-column:span '+n+'"><span>'+(r.phys&&cls==='phys'?'カートリッジ':t)+'</span><span class="sub">'+(c.k==='je'?'内蔵 ROM':cls==='sys'?(c.ovr!==undefined?esc(entName(c.ovr)):'内蔵 ROM（シャドウ）'):cls==='ram'?'メインメモリ（シャドウ）':cls==='phys'?(r.phys?'実物':'内蔵 ROM'):'')+'</span></div>';pg+=n-1}}
   h+='</div>'});
  h+='</div><div class="meta" style="margin-top:8px">空き（＋）に ROM をマウントできます。ROM が使うページは ROM 側で決まっていて（多くは 1〜2）、そのページが空いている段が選べます。マウントとアンマウントは再起動後に反映されます。</div>';
  $('#slots').innerHTML=h;
 }
+// [拡張] / [拡張解除] next to slot 1 / 2: settings.slot_exp (bit p), applied at the next start; p-0 stays the connector
+// (or the ROM mounted over it), p-1..p-3 become cells for virtual cartridges. Unexpanding ejects what sits in p-1..p-3.
+async function slotExpand(p,on){const cur=(st&&st.slotexp)||0;
+ if(on){if(!await ask('スロット '+p+' を拡張','スロット '+p+' を仮想的に拡張スロットにします。物理スロットにセットしたカートリッジは '+p+'-0 に刺さっている扱いになります。','拡張'))return;
+  const r=await api('set slotexp '+(cur|1<<p));if(!r.startsWith('ok')){msg(r.trim());return}await api('save');msg('スロット '+p+' を拡張しました。再起動後に反映されます');await refreshState();renderSlots();return}
+ const inCells=(cartst.slots||[]).filter(x=>x.set&&x.p===p&&x.s>=1);
+ const names=inCells.map(x=>esc(entName(x.shelf))+'（'+esc(String(x.slot))+'）');
+ if(!await ask('スロット '+p+' の拡張を解除','スロット '+p+' の仮想拡張を解除します。'+(names.length?'<br>'+names.join('<br>')+'<br>をアンマウントします。':'')+'再起動後に反映されます。','解除',names.length>0))return;
+ for(const x of inCells){const r=await post('/api/eject?target='+x.slot);if(!r.startsWith('ok')){msg(r.trim());await refreshState();renderSlots();return}}
+ const r=await api('set slotexp '+(cur&~(1<<p)));if(!r.startsWith('ok')){msg(r.trim());return}await api('save');msg('スロット '+p+' の拡張を解除しました。再起動後に反映されます');await refreshState();renderSlots()}
 function freeRows(){return slotRows().map(r=>({cell:r.cell,phys:r.phys,free:[0,1,2,3].filter(i=>r.pages[i].k==='empty')})).filter(r=>r.free.includes(1)||r.free.includes(2))}
 // Pages a ROM takes (bit n = page n), the rule of cart.c pages_for: MegaROMs (or any ROM over 32 KB with
 // "auto") sit in pages 1-2; a plain ROM is placed from the page its AB header's INIT address points to.
@@ -325,6 +368,49 @@ const pageList=p=>[0,1,2,3].filter(i=>p>>i&1), pageBadges=l=>'ページ'+l.map(i
 const rowsFor=p=>freeRows().filter(r=>pageList(p).every(i=>r.free.includes(i)));
 function cellPick(cell,pg){cellBrowse(cell,cwd)}
 // "+" in the slot table: browse the SD card (folders and ROM files only) and mount the chosen ROM into this cell.
+// ---- turboR ROM set: fixed files in /vz80/turbor, applied by the ESP as they are found (GET /api/turbor syncs + reports) ----
+const MSXVER={1:'MSX1',2:'MSX2',3:'MSX2+',4:'turboR'}; const realMachine=s=>MSXVER[s&&s.msxver]||'MSX2';   // the machine as it is (BIOS 002Dh via jstatus.msxver; HB-F1XDJ = MSX2+)
+const TR_LABEL={main:'MAIN ROM（BIOS + BASIC）',sub:'SUB ROM',kanji:'漢字ドライバ / 漢字 BASIC',title:'TITLE ROM（起動時のタイトル）'};
+let trSt=null, trBusy=false, trMachine=null, trAt=0;
+// GET /api/turbor answers only when the ESP has copied what is missing from the card to the board (a 4 MB firmware ROM
+// takes a while the first time): past 0.4 s the mark turns into a spinner until the answer is there (trMark resets it)
+function trSpin(){const b=$('#trbtn');if(!b||!trBusy)return;b.textContent='';b.style.borderColor='#4a5568';b.style.borderTopColor='#7ec8ff';b.style.animation='spin .8s linear infinite';b.title='turboR の ROM を確認しています（カードからの転送には時間がかかります）'}
+async function trRefresh(){if(trBusy)return;trBusy=true;const tm=setTimeout(trSpin,400);try{trSt=await(await fetch('/api/turbor',{cache:'no-store'})).json()}catch(e){trSt=null}finally{clearTimeout(tm);trBusy=false;trAt=Date.now()}trMark();trRender()}
+// the round mark next to 機種: ✓ when the firmware ROM or the four files are applied, ! when something is missing
+function trMark(){const b=$('#trbtn');if(!b)return;b.style.animation='';const t=trSt,fw=t&&t.firm||{},roles=t&&t.roles||[];
+ const ok=!!t&&t.rp&&(fw.applied||(roles.length>0&&roles.every(r=>r.applied)));
+ if(!t||!t.rp){b.textContent='…';b.style.color='#9aa';b.style.borderColor='#3a4354';b.title='turboR の ROM の状態を確認しています'}
+ else if(ok){b.textContent='✓';b.style.color='#7ee787';b.style.borderColor='#2e6b34';b.title='turboR の ROM はそろっています（押すと詳細）'}
+ else{const miss=fw.found?[]:['ファームウェア ROM'];roles.forEach(r=>{if(!r.applied)miss.push(r.file)});b.textContent='!';b.style.color='#ffb060';b.style.borderColor='#6b4a2e';b.title='turboR の ROM が足りません: '+miss.join(', ')+'（押すと詳細）'}}
+function trRender(){const el=$('#trroms');if(!el)return;
+ if(!trSt){el.innerHTML='<div class="meta dim">（状態を取得できません）</div>';return}
+ let h='';const fw=trSt.firm||{};const fwOn=!!fw.applied;const roles=trSt.roles||[];
+ const fourOn=!fwOn&&roles.length>0&&roles.every(r=>r.applied);   // the single files carry turboR: the firmware row is greyed
+ const row=(label,file,st,cls,grey)=>'<div class="row" style="padding:2px 0;min-height:0'+(grey?';opacity:0.5':'')+'"><span class="fn" style="font-size:12px;line-height:1.3"><span>'+label+'<br><small class="dim">'+esc(file)+'</small></span></span><span class="'+cls+'" style="white-space:nowrap;font-size:12px">'+st+'</span></div>';
+ {let st,cls='dim';
+  if(!trSt.rp)st='…';
+  else if(!fw.found){st='✗ 見つかりません';cls=fourOn?'dim':'err'}
+  else if(!fw.ok){st='✗ サイズが違います（'+num(fw.fsize)+' バイト、512 KB〜4 MB）';cls='err'}
+  else if(!fw.applied){st='✗ 反映できません'+(fw.err?'（'+esc(fw.err.replace(/^err:?\s*/,''))+'）':'');cls='err'}
+  else if(fw.live){st='✓ 使用中';cls='ok'}
+  else{st='✓ 再起動で有効になります';cls='ok'}
+  h+=row('ファームウェア ROM',(fw.file||'A1GTFIRM.ROM')+(fw.alt?' / '+fw.alt:''),st,cls,fourOn)}
+ roles.forEach(r=>{let st,cls='dim';
+  if(!trSt.rp)st='…';
+  else if(fwOn){st='- 不要';cls='dim'}
+  else if(!r.found){st='✗ 見つかりません';cls='err'}
+  else if(!r.ok){st='✗ サイズが違います（'+num(r.fsize)+' バイト、必要 '+num(r.size)+'）';cls='err'}
+  else if(!r.applied){st='✗ 反映できません'+(r.err?'（'+esc(r.err.replace(/^err:?\s*/,''))+'）':'');cls='err'}
+  else if(r.live){st='✓ 使用中';cls='ok'}
+  else{st='✓ 再起動で有効になります';cls='ok'}
+  h+=row(TR_LABEL[r.role],r.file,st,cls,fwOn)});
+ el.innerHTML=h}
+// turboR dialog ([設定] next to 機種 when turboR is selected): ROM status + PCM volume (the file rules are in docs/turbor.md).
+function trDlg(){const s=st||{},dis=s.board!=='V2.0',v=s.pcm_vol||350;
+ pick('<div class="pickbox">'+hdr('turboR','pickClose()')+
+  '<div class="meta" style="margin:8px 0 4px">turboR を使うには SD カードの <code>/vz80/turbor</code> 配下に、ファームウェア ROM（<code>A1GTFIRM.ROM</code> または <code>A1STFIRM.ROM</code>）もしくは、以下の 4 本の ROM が必要です。</div><div id="trroms" class="files"></div>'+
+  '<div id="pcmbox" class="segrow" style="margin-top:12px;opacity:'+(dis?'0.5':'1')+'"><span class="lbl">PCM 音量</span><input type="range" id="pcmvol" min="50" max="400" step="10" value="'+v+'"'+(dis?' disabled':'')+' style="flex:0 1 140px;min-width:60px" oninput="$(\'#pcmvolv\').textContent=this.value+\' %\'" onchange="cfg(\'pcmvol\',this.value)" title="turboR の PCM（J3 から出る音）の音量。内蔵 PSG との釣り合い用。V2.0 基板のみ"><span id="pcmvolv" style="width:4.5em;text-align:right">'+v+' %</span></div></div>');
+ window._dlgRefresh=trRefresh;trRender();trRefresh()}
 async function cellBrowse(cell,dir){
  const row=freeRows().find(r=>r.cell===cell),free=row?row.free:[];
  let d=null;try{d=await(await fetch('/api/sd?path='+enc(dir),{cache:'no-store'})).json()}catch(e){}
@@ -342,9 +428,12 @@ async function cellBrowse(cell,dir){
   h+='<div class="row"><span class="fn"><span class="ic'+(c?' cached':'')+'"'+(c?' title="キャッシュ済み"':'')+'>'+IC_ROM+'</span><span class="txt" onclick="cellRom(\''+esc(p)+'\','+e.s+',\''+cell+'\')">'+esc(e.n)+'</span></span><span><small>'+num(e.s)+'</small>'+(m.length?' <small class="dim">マウント中: '+esc(m.join(', '))+'</small>':'')+'</span></div>'});
  h+='</div></div>';pick(h);
 }
+let lsBusy=false;
 async function ls(){
+ if(lsBusy)return; lsBusy=true; try{ await ls1() }finally{lsBusy=false} }
+async function ls1(){
  await refreshState();
- let d;try{d=await(await fetch('/api/sd?path='+enc(cwd),{cache:'no-store'})).json()}catch(e){$('#files').innerHTML='<div class=meta>接続できません</div>';return}
+ let d;try{d=await(await fetch('/api/sd?path='+enc(cwd),{cache:'no-store',timeout:POLL_MS})).json()}catch(e){$('#files').innerHTML='<div class=meta>接続できません</div>';return}
  if(!d.ok){$('#files').innerHTML='<div class=meta>'+esc(d.err||'SD カードがありません')+'</div>';$('#crumb').innerHTML='';return}
  const parts=cwd.split('/').filter(Boolean);let bc='<a onclick="cdTo(\'/\')">SD</a>',acc='';
  parts.forEach((p,i)=>{acc+='/'+p;bc+=' / '+(i===parts.length-1?'<b>'+esc(p)+'</b>':'<a onclick="cdTo(\''+esc(acc)+'\')">'+esc(p)+'</a>')});
@@ -356,11 +445,12 @@ async function ls(){
   const p=join(cwd,e.n);
   if(e.d){h+='<div class="row"><span class="fn"><span class="ic">'+IC_DIR+'</span><span class="dir" onclick="cdTo(\''+esc(p)+'\')">'+esc(e.n)+'/</span></span><span><button onclick="rowMenu(event,'+i+')">…</button></span></div>';return}
   const c=cached(p),m=mountedAt(p);
-  const ic='<span class="ic'+(c?' cached':'')+'"'+(c?' title="キャッシュ済み"':'')+'>'+(isHdd(e.n,e.s)?IC_HD:isDsk(e.n)?IC_FD:isRom(e.n)?IC_ROM:'')+'</span>';
-  const nm=isImg(e.n)?'<span class="txt" title="マウント" onclick="mountDlg('+i+')">'+esc(e.n)+'</span>':textish(e.n)?'<span class="txt" title="内容を表示" onclick="sdView(\''+esc(p)+'\')">'+esc(e.n)+'</span>':'<span>'+esc(e.n)+'</span>';
+  const ic='<span class="ic'+(c?' cached':'')+'"'+(c?' title="'+(isHdd(e.n,e.s)?'登録済み（使った部分をキャッシュ）':'キャッシュ済み')+'"':'')+'>'+(isHdd(e.n,e.s)?IC_HD:isDsk(e.n)?IC_FD:isRom(e.n)?IC_ROM:'')+'</span>';
+  const nm=isImg(e.n)&&!isRom(e.n)?'<span class="txt" title="内容を見る" onclick="imgBrowse(\''+esc(p)+'\')">'+esc(e.n)+'</span>':isRom(e.n)?'<span class="txt" title="マウント" onclick="mountDlg('+i+')">'+esc(e.n)+'</span>':textish(e.n)?'<span class="txt" title="内容を表示" onclick="sdView(\''+esc(p)+'\')">'+esc(e.n)+'</span>':'<span>'+esc(e.n)+'</span>';
   h+='<div class="row"><span class="fn">'+ic+nm+'</span><span>'+(m.length?'<span class="mnt">マウント中（'+m.join(', ')+'）</span>':'')+'<small>'+num(e.s)+'</small><button onclick="rowMenu(event,'+i+')">…</button></span></div>';
  });
  $('#files').innerHTML=h||'<div class=meta>（空のフォルダ）</div>';
+ if(cwd.startsWith('/vz80/turbor'))trRefresh();
 }
 function cdTo(p){cwd=p;ls()}
 // ---- dialogs ----
@@ -372,7 +462,7 @@ function lockScroll(on){const b=document.body.style,de=document.documentElement;
 function syncLock(){lockScroll([...document.querySelectorAll('.modal')].some(m=>m.style.display==='flex'))}
 {const mo=new MutationObserver(syncLock);document.querySelectorAll('.modal').forEach(m=>mo.observe(m,{attributes:true,attributeFilter:['style']}))}
 function pick(html){const m=$('#pickmodal');m.innerHTML=html;m.style.display='flex'}
-function pickClose(){$('#pickmodal').style.display='none'}
+function pickClose(){$('#pickmodal').style.display='none';window._dlgRefresh=null}   // a closed dialog must not be re-rendered into the next one by run() (the ROM 認識 dialog reappeared over the mount dialog, 2026-11-12)
 function viewClose(){$('#viewmodal').style.display='none'}
 const hdr=(t,close)=>'<div style="display:flex;justify-content:space-between;align-items:center"><h2>'+t+'</h2><button class="x" onclick="'+close+'">&times;</button></div>';
 function note(title,text){return new Promise(res=>{const m=$('#askmodal');m.innerHTML='<div class="pickbox">'+hdr(esc(title),'askDone(false)')+'<div style="margin:12px 0 4px;word-break:break-all">'+text+'</div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button onclick="askDone(true)">閉じる</button></div></div>';m.style.display='flex';window._askRes=res})}
@@ -381,16 +471,17 @@ function askDone(v){$('#askmodal').style.display='none';if(window._askRes){const
 function prompt2(title,text,def,ok,extra){return new Promise(res=>{const m=$('#askmodal');m.innerHTML='<div class="pickbox">'+hdr(esc(title),'askDone(null)')+'<div class="meta" style="margin:8px 0 4px">'+text+'</div><input type="text" id="askin" style="width:100%;box-sizing:border-box" onkeydown="if(event.key===\'Enter\')askDone(this.value);if(event.key===\'Escape\')askDone(null)">'+(extra||'')+'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button onclick="askDone(null)">キャンセル</button><button onclick="askDone($(\'#askin\').value)">'+esc(ok||'OK')+'</button></div></div>';m.style.display='flex';$('#askin').value=def||'';setTimeout(()=>{$('#askin').focus();$('#askin').select()},50);window._askRes=res})}
 function rowMenu(ev,i){
  ev.stopPropagation();const e=sdRows[i],p=join(cwd,e.n),m=$('#ctxmenu');const c=cached(p),mt=mountedAt(p);let h='';
+ if(e.d)h+='<button onclick="renameAsk(\''+esc(p)+'\')">名前を変更…</button>';
  if(!e.d){
   if(isImg(e.n))h+='<button onclick="mountDlg('+i+')">マウント…</button>';
-  if(isImg(e.n)&&!isRom(e.n)&&!isHdd(e.n,e.s))h+='<button onclick="imgBrowse(\''+esc(p)+'\')">ブラウズ</button>';
+  if(isImg(e.n)&&!isRom(e.n))h+='<button onclick="imgBrowse(\''+esc(p)+'\')">内容を見る</button>';
   if(isHdd(e.n,e.s)&&!mt.length)h+='<button onclick="resizeDlg(\''+esc(p)+'\','+e.s+')">サイズ変更…</button>';
   if(textish(e.n))h+='<button onclick="sdView(\''+esc(p)+'\')">表示</button>';
   h+='<a href="/api/file?path='+enc(p)+'" download="'+esc(e.n)+'"><button>ダウンロード</button></a>';
   if(!mt.length)h+='<button onclick="renameAsk(\''+esc(p)+'\')">名前を変更…</button>';
-  if(isImg(e.n)&&!mt.length)h+=c?'<button onclick="cacheOp(\''+esc(p)+'\',0)">キャッシュから削除</button>':'<button onclick="cacheOp(\''+esc(p)+'\',1)">キャッシュする</button>';
+  if(isImg(e.n)&&!mt.length){if(c)h+='<button onclick="cacheOp(\''+esc(p)+'\',0)">キャッシュから削除</button>';else if(!isHdd(e.n,e.s))h+='<button onclick="cacheOp(\''+esc(p)+'\',1)">キャッシュする</button>'}   // a hard disk is cached by line as it is used: nothing to import
  }
- if(mt.length)h+='<button onclick="eject(\''+mt[0]+'\')">アンマウント</button>';
+ if(mt.length)h+='<button onclick="eject(\''+mountTargets(p)[0]+'\')">アンマウント</button>';
  else h+='<button onclick="mvDlg(\''+esc(p)+'\')">移動…</button><button class="warn" onclick="delAsk(\''+esc(p)+'\','+(e.d?1:0)+')">削除</button>';
  m.innerHTML=h;m.style.display='block';m.style.left=Math.min(ev.clientX,innerWidth-190)+'px';m.style.top=Math.min(ev.clientY,innerHeight-200)+'px';
 }
@@ -409,18 +500,35 @@ async function eject(t){run(null,()=>post('/api/eject?target='+t))}
 async function ejectCart(cell){const x=cartst.slots.find(s=>String(s.slot)===String(cell));const name=x?entName(x.shelf):'ROM';if(!await ask('アンマウント',esc(name)+' をアンマウントします。再起動後に反映されます。','アンマウント'))return;pickClose();eject(cell)}
 function waitDlg(title,text){pick('<div class="pickbox"><h2>'+esc(title)+'</h2><div style="margin:12px 0 4px;word-break:break-all;display:flex;align-items:center;gap:10px"><span class="spin"></span><span>'+text+'</span></div></div>')}
 async function mount(p,t,type){const restart=!/^(A|B|V\d)$/.test(t);if(restart&&!await ask('スロット '+t+' にマウント',esc(base(p))+' をスロット '+t+' にマウントします。再起動後に反映されます。','マウント'))return;pickClose();
- const big=(sdRows.find(e=>join(cwd,e.n)===p)||{}).s>737280;
- waitDlg('マウント中',esc(base(p))+' を '+(restart?'スロット '+t:'ドライブ '+driveLetter(t))+' にマウントしています。初回はキャッシュへの取り込みに'+(big?'数分（48 MB で 5 分ほど）':'数秒')+'かかります…');
+ waitDlg('マウント中',esc(base(p))+' を '+(restart?'スロット '+t:'ドライブ '+driveLetter(t))+' にマウントしています。');
  run(null,async()=>{try{return await post('/api/mount?path='+enc(p)+'&target='+t+(type!==undefined?'&type='+type:''))}finally{pickClose()}})}
-const NEXTOR_PATH='/vz80/nextor-vz80.rom';
-async function addVdrv(kind){
- let have=false;try{const d=await(await fetch('/api/sd?path='+enc('/vz80'),{cache:'no-store'})).json();have=!!(d.ok&&(d.entries||[]).some(e=>!e.d&&e.n.toLowerCase()==='nextor-vz80.rom'))}catch(e){}
- if(!have){pick('<div class="pickbox">'+hdr('仮想ドライブを追加する','pickClose()')+'<div class="meta" style="margin:10px 0 4px;line-height:1.6">SD カードの vz80 フォルダに nextor-vz80.rom を置くと仮想ドライブを追加できます。</div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button onclick="pickClose()">閉じる</button></div></div>');return}
- const fr=freeRows().filter(r=>r.free.includes(1)&&r.free.includes(2));   // Nextor lives in pages 1-2
- let h='<div class="pickbox">'+hdr('仮想ドライブを追加する','pickClose()')+'<div class="meta" style="margin:8px 0 4px">nextor-vz80.rom を挿すスロットを選んでください（再起動後に反映されます）。空いているスロットのうち、先の番号ほど内蔵ドライブより前の文字になります。</div>';
+const NEXTOR_PATH=DSYS.nextor.path;
+async function dsysHave(k){try{const d=await(await fetch('/api/sd?path='+enc('/vz80'),{cache:'no-store'})).json();if(!d.ok)return false;const have=(d.entries||[]).filter(e=>!e.d).map(e=>e.n);const n=DSYS[k].names.find(x=>have.some(y=>y.toLowerCase()===x.toLowerCase()));if(!n)return false;DSYS[k].path='/vz80/'+have.find(y=>y.toLowerCase()===n.toLowerCase());return true}catch(e){return false}}
+// a preset stores the cart path as it was when it was saved: a disk system ROM is looked up again by its accepted names
+async function dsysResolve(path){for(const k in DSYS)if(DSYS[k].names.some(x=>x.toLowerCase()===base(path).toLowerCase())&&await dsysHave(k))return DSYS[k].path;return path}
+function dsysMissing(k){const f=base(DSYS[k].path);pick('<div class="pickbox">'+hdr(DSYS[k].name+' の ROM がありません','pickClose()')+'<div class="meta" style="margin:10px 0 4px;line-height:1.6">'+(k==='dos1'?'SD カードの vz80 フォルダに <b>DOS1.ROM</b> または <b>VZ80DOS1.ROM</b> を置いてください。VZ80DOS1.ROM は vz80 の /release/msx フォルダに同梱されています。DOS1.ROM は実機のディスク ROM から /tools/dos1 で作ることもできます。':'SD カードの vz80 フォルダに <b>'+esc(f)+'</b> を置いてください。Nextor の ROM は tools/nextor で作ります。')+'</div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button onclick="pickClose()">閉じる</button></div></div>')}
+// Slot picker shared by the disk system selector and "add a virtual drive": cells with pages 1-2 free
+function slotPickDlg(title,note,go){
+ const fr=freeRows().filter(r=>r.free.includes(1)&&r.free.includes(2));
+ let h='<div class="pickbox">'+hdr(title,'pickClose()')+'<div class="meta" style="margin:8px 0 4px">'+note+'</div>';
  if(!fr.length)h+='<div class="meta">空いているスロットがありません。</div>';
- fr.forEach(r=>{h+='<div class="drv"><span><span class="lbl">スロット '+esc(r.cell)+'</span><small class="dim">'+(r.phys?'カートリッジ · ':'')+'空き: '+pageBadges(r.free)+'</small></span><span><button style="white-space:nowrap" onclick="addVdrvGo(\''+r.cell+'\',\''+(kind||'')+'\')">マウント</button></span></div>'});
+ fr.forEach(r=>{h+='<div class="drv"><span><span class="lbl">スロット '+esc(r.cell)+'</span><small class="dim">'+(r.phys?'カートリッジ · ':'')+'空き: '+pageBadges(r.free)+'</small></span><span><button style="white-space:nowrap" onclick="'+go.replace(/CELL/g,r.cell)+'">マウント</button></span></div>'});
  h+='</div>';pick(h);
+}
+// Disk system selector: swap the ROM in the cell the current one uses, or pick a cell
+async function dsysSet(k){
+ const cur=dsysSel();if(k===cur)return;const prev=nextorCart(),cell=prev?String(prev.slot):null;
+ if(k==='none'){if(!await ask('ディスクシステムを外す',esc(entName(prev.shelf))+' をアンマウントします。仮想ドライブは使えなくなります。次の起動から反映されます。','アンマウント',true))return;eject(cell);return}
+ if(!await dsysHave(k)){dsysMissing(k);return}
+ if(cell){dsysGo(cell,k,1);return}
+ slotPickDlg(DSYS[k].name+' を挿す',esc(base(DSYS[k].path))+' を挿すスロットを選んでください（再起動後に反映されます）。空いているスロットのうち、先の番号ほど内蔵ドライブより前の文字になります。',"dsysGo('CELL','"+k+"',0)");
+}
+async function dsysGo(cell,k,swap){pickClose();waitDlg('マウント中',base(DSYS[k].path)+' をスロット '+cell+' にマウントしています…');
+ run(null,async()=>{try{if(swap){const r0=await post('/api/eject?target='+cell);if(!r0.startsWith('ok'))return r0}const r=await post('/api/mount?path='+enc(DSYS[k].path)+'&target='+cell+(DSYS[k].type!==undefined?'&type='+DSYS[k].type:''));if(!r.startsWith('ok'))return r;return DSYS[k].name+' をスロット '+cell+' にマウントしました。再起動後に反映されます'}finally{pickClose()}})}
+// "add a virtual drive" without a disk system: Nextor goes in first
+async function addVdrv(kind){
+ if(!await dsysHave('nextor')){dsysMissing('nextor');return}
+ slotPickDlg('仮想ドライブを追加する','nextor-vz80.rom を挿すスロットを選んでください（再起動後に反映されます）。空いているスロットのうち、先の番号ほど内蔵ドライブより前の文字になります。',"addVdrvGo('CELL','"+(kind||'')+"')");
 }
 // Insert the Nextor ROM in that cell; a hard disk was asked for: add its drive too (the ROM comes with two floppy drives)
 async function addVdrvGo(cell,kind){pickClose();waitDlg('マウント中',base(NEXTOR_PATH)+' をスロット '+cell+' にマウントしています…');
@@ -450,7 +558,7 @@ async function drvBrowse(drive,letter,dir){
  rows.forEach(e=>{const p=join(dir,e.n);
   if(e.d){h+='<div class="row"><span class="fn"><span class="ic">'+IC_DIR+'</span><span class="dir" onclick="drvBrowse(\''+drive+'\',\''+letter+'\',\''+esc(p)+'\')">'+esc(e.n)+'/</span></span><span></span></div>';return}
   const c=cached(p),m=mountedAt(p);
-  h+='<div class="row"><span class="fn"><span class="ic'+(c?' cached':'')+'"'+(c?' title="キャッシュ済み"':'')+'>'+(hd?IC_HD:IC_FD)+'</span><span class="txt" onclick="mount(\''+esc(p)+'\',\''+drive+'\')">'+esc(e.n)+'</span></span><span><small>'+num(e.s)+'</small>'+(m.length?' <small class="dim">マウント中: '+esc(m.join(', '))+'</small>':'')+'</span></div>'});
+  h+='<div class="row"><span class="fn"><span class="ic'+(c?' cached':'')+'"'+(c?' title="'+(hd?'登録済み（使った部分をキャッシュ）':'キャッシュ済み')+'"':'')+'>'+(hd?IC_HD:IC_FD)+'</span><span class="txt" onclick="mount(\''+esc(p)+'\',\''+drive+'\')">'+esc(e.n)+'</span></span><span><small>'+num(e.s)+'</small>'+(m.length?' <small class="dim">マウント中: '+esc(m.join(', '))+'</small>':'')+'</span></div>'});
  h+='</div></div>';pick(h);
 }
 async function fdMode(d,m){const cur=modeKey(fdst.drives.find(x=>x.drive===d)||{});if(cur===m)return;const cnt=m==='none'||cur==='none';const cmd=m==='physical2'?'physical 2':m==='physical'?'physical 1':m;run(null,async()=>{const r=(await api('fd '+d+' '+cmd)).trim();return r.startsWith('ok')?(cnt?'ドライブの数の変更は次の MSX 起動時から反映されます':'ドライブ '+driveLetter(d)+' を'+({physical:'内蔵',virtual:'仮想',none:'なし'})[m]+'にしました'):r})}
@@ -487,40 +595,63 @@ let rszMb=16;function setRszMb(m){rszMb=m;document.querySelectorAll('#segrsz but
 async function resizeDlg(p,size){rszMb=[16,24,32,48].includes(size/1048576)?size/1048576:16;
  const ok=await new Promise(res=>{const m=$('#askmodal');m.innerHTML='<div class="pickbox">'+hdr('サイズ変更','askDone(false)')+'<div class="meta" style="margin:8px 0 4px">'+esc(base(p))+'（いま '+(size/1048576).toFixed(0)+' MB）の大きさを変えます。大きくするときはそのまま広がります。小さくするときは、切り捨てる範囲にファイルのデータがあると変更できません（先にファイルを消してください）。</div><div class="segrow">'+MB_SEG('segrsz','setRszMb',rszMb)+'</div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button onclick="askDone(false)">キャンセル</button><button onclick="askDone(true)">変更</button></div></div>';m.style.display='flex';window._askRes=res});
  if(!ok)return;if(rszMb*1048576===size){msg('同じ大きさです');return}run('サイズ変更中…',()=>post('/api/imgresize?path='+enc(p)+'&mb='+rszMb))}
-const CACHE_REGIONS=[{far:0,name:'キャッシュ1（14 MB）',cap:14*1048576},{far:1,name:'キャッシュ2（48 MB）',cap:48*1048576}];
-function cacheDlg(){
- let h='<div class="viewbox">'+hdr('キャッシュ','pickClose()')+'<div class="meta" style="margin:8px 0 4px">SD カードから基板のキャッシュに取り込んだファイルです。キャッシュを削除しても SD カードには影響しません。</div><div class="body">';
- CACHE_REGIONS.forEach(r=>{const es=cat.entries.filter(e=>(e.far?1:0)===r.far),used=es.reduce((a,e)=>a+e.size,0),del=es.filter(e=>!mountedAt(e.path).length);
-  h+='<div class="drv" style="margin-top:10px;border-bottom:1px solid #3f5378"><span><b>'+r.name+'</b> <small class="dim">'+es.length+' 件 · 使用 '+(used/1048576).toFixed(1)+' MB</small></span><span>'+(del.length?'<button onclick="cacheClearAll('+r.far+')">すべて削除</button>':'')+'</span></div>';
-  if(!es.length)h+='<div class="meta" style="padding:6px 0">（なし）</div>';
-  es.forEach(e=>{const m=mountedAt(e.path);h+='<div class="drv"><span><span class="cur">'+esc(e.path)+'</span> <small>'+(e.tname==='disk'?entKind(e.i):TN[e.type])+' · '+num(e.size)+' バイト'+(e.dirty?' · <span class="err">書き戻し待ち</span>':'')+'</small></span><span>'+(m.length?'<small class="dim">マウント中: '+esc(m.join(', '))+'</small>':'<button onclick="cacheDel(\''+esc(e.path)+'\')">削除</button>')+'</span></div>'})});
+async function cacheDlg(){
+ let hdc={};try{const t=await api('hdc');t.replace(/(\w+)=(\d+)/g,(m,k,v)=>{hdc[k]=+v})}catch(e){}
+ const whole=cat.entries.filter(e=>!e.lines),hdds=cat.entries.filter(e=>e.lines);
+ let h='<div class="viewbox">'+hdr('キャッシュ','pickClose()')+'<div class="meta" style="margin:8px 0 4px">基板のフラッシュにあるイメージです。フロッピーと ROM は丸ごと、ハードディスクは使った部分だけが 64 KB 単位で載ります。削除しても SD カードのファイルには影響しません。</div><div class="body">';
+ const row=(e,extra)=>{const m=mountedAt(e.path);return '<div class="drv"><span><span class="cur">'+esc(e.path)+'</span> <small>'+(e.tname==='disk'?entKind(e.i):TN[e.type])+' · '+num(e.size)+' バイト'+(extra||'')+(e.dirty?' · <span class="err">書き戻し待ち</span>':'')+'</small></span><span>'+(m.length?'<small class="dim">マウント中: '+esc(m.join(', '))+'</small>':'<button onclick="cacheDel(\''+esc(e.path)+'\')">削除</button>')+'</span></div>'};
+ {const used=whole.reduce((a,e)=>a+e.size,0),del=whole.filter(e=>!mountedAt(e.path).length);
+  h+='<div class="drv" style="margin-top:10px;border-bottom:1px solid #3f5378"><span><b>フロッピー / ROM（14 MB）</b> <small class="dim">'+whole.length+' 件 · 使用 '+(used/1048576).toFixed(1)+' MB</small></span><span>'+(del.length?'<button onclick="cacheClearAll(0)">すべて削除</button>':'')+'</span></div>';
+  if(!whole.length)h+='<div class="meta" style="padding:6px 0">（なし）</div>';whole.forEach(e=>{h+=row(e)})}
+ {const lines=hdc.lines||768,pres=hdc.present||0,del=hdds.filter(e=>!mountedAt(e.path).length);
+  h+='<div class="drv" style="margin-top:14px;border-bottom:1px solid #3f5378"><span><b>ハードディスク（48 MB、64 KB 単位）</b> <small class="dim">'+hdds.length+' 件 · 使用 '+pres+' / '+lines+' ライン（'+(pres*60/1024).toFixed(1)+' MB）'+(hdc.dirty?' · 書き戻し待ち '+hdc.dirty+' ライン':'')+'</small></span><span>'+(del.length?'<button onclick="cacheClearAll(1)">すべて削除</button>':'')+'</span></div>';
+  if(!hdds.length)h+='<div class="meta" style="padding:6px 0">（なし）</div>';hdds.forEach(e=>{h+=row(e,'')})}
  h+='</div></div>';pick(h);window._dlgRefresh=cacheDlg;
 }
-async function cacheDel(p){if(!await ask('キャッシュから削除',esc(p)+' をキャッシュから削除します。SD カードのファイルは残ります。','削除',true))return;run(null,()=>post('/api/uncache?path='+enc(p)))}
-async function cacheClearAll(far){const es=cat.entries.filter(e=>(e.far?1:0)===far&&!mountedAt(e.path).length);if(!es.length)return;if(!await ask('すべて削除',es.length+' 件をキャッシュから削除します。マウント中のものは残ります。SD カードのファイルは残ります。','削除',true))return;run('削除中…',async()=>{let n=0;for(const e of es){const r=await post('/api/uncache?path='+enc(e.path));if(r.startsWith('ok'))n++}return n+' 件削除しました'})}
+async function cacheDel(p){if(!await ask('キャッシュから削除',esc(p)+' をキャッシュから削除します。SD カードのファイルは残ります。マウント中の書込は先に書き戻されているので失われません。','削除',true))return;run(null,()=>post('/api/uncache?path='+enc(p)))}
+async function cacheClearAll(hd){const es=cat.entries.filter(e=>(e.lines?1:0)===hd&&!mountedAt(e.path).length);if(!es.length)return;if(!await ask('すべて削除',es.length+' 件をキャッシュから削除します。マウント中のものは残ります。SD カードのファイルは残ります。','削除',true))return;run('削除中…',async()=>{let n=0;for(const e of es){const r=await post('/api/uncache?path='+enc(e.path));if(r.startsWith('ok'))n++}return n+' 件削除しました'})}
 async function mkdirDlg(){const n=await prompt2('フォルダ作成',esc(cwd)+' に新しいフォルダを作ります。','','作成');if(n===null)return;const name=n.trim().replace(/[\\\/:*?"<>|]/g,'');if(!name){msg('名前を入れてください');return}run(null,()=>post('/api/mkdir?path='+enc(join(cwd,name))))}
 // ---- upload with progress ----
 // Files go up in 128 KB pieces (POST ...&off=N), each a plain fetch: progress comes from the pieces done.
 // Safari (WebKit 605, Safari 26) never completes one big XMLHttpRequest once an upload progress listener
 // is attached (the reply arrives, readyState stops at 3 until the timeout), so no XHR upload progress.
-const UP_PIECE=131072;
+const UP_PIECE=131072,UP_TRIES=6;
 function putProg(url,f,label){return serial(async()=>{pick('<div class="pickbox">'+hdr('アップロード','')+'<div class="name" style="margin-top:8px">'+esc(label)+'</div><div id="progbar2" style="height:10px;background:#14161a;border:1px solid #2a2f38;border-radius:5px;overflow:hidden;margin:10px 0 6px"><div id="progfill2" style="height:100%;width:0;background:#7ec8ff;transition:width .25s"></div></div><div class="meta" id="progtxt">送信中…</div></div>');
  const show=(done,txt)=>{const b=$('#progfill2'),t=$('#progtxt');if(b)b.style.width=(f.size?done/f.size*100:100).toFixed(0)+'%';if(t)t.textContent=txt||num(done)+' / '+num(f.size)+' バイト'};
  let off=0,last='';
  do{const end=Math.min(off+UP_PIECE,f.size);let body;try{body=await f.slice(off,end).arrayBuffer()}catch(e){return{ok:false,text:'ファイルを読めません'}}
-  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),30000);let r;
-  try{r=await rawFetch(url+'&off='+off,{method:'POST',body,signal:ac.signal});last=(await r.text()).trim()}catch(e){clearTimeout(tm);return{ok:false,text:e.name==='AbortError'?'タイムアウト':'通信エラー'}}
-  clearTimeout(tm);if(!r.ok)return{ok:false,text:last};
+  let r,err='';   // a weak Wi-Fi link drops a piece now and then: send that piece again instead of giving up (2026-11-08)
+  for(let t=1;t<=UP_TRIES;t++){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),30000);
+   try{r=await rawFetch(url+'&off='+off,{method:'POST',body,signal:ac.signal});last=(await r.text()).trim();err=''}catch(e){r=null;err=e.name==='AbortError'?'タイムアウト':'通信エラー'}
+   clearTimeout(tm);if(r&&r.ok)break;if(r&&!r.ok&&!/write failed|cannot open/.test(last))return{ok:false,text:last};   // a real refusal (bad path, in use): no point retrying
+   if(t===UP_TRIES)return{ok:false,text:(err||last)+'（'+UP_TRIES+' 回試しました）'};show(off,num(off)+' / '+num(f.size)+' バイト — 再送 '+t+'/'+(UP_TRIES-1));await new Promise(z=>setTimeout(z,2000))}
   off=end;show(off,off>=f.size?num(f.size)+' / '+num(f.size)+' バイト — 書き込み完了':undefined)}while(off<f.size);
  return{ok:true,text:last}})}
 const safeName=n=>{const i=n.lastIndexOf('.');let b=i>0?n.slice(0,i):n,e=i>0?n.slice(i):'';b=b.normalize('NFKD').replace(/[^A-Za-z0-9._-]+/g,'_').replace(/^_+|_+$/g,'')||'file';e=e.replace(/[^A-Za-z0-9.]/g,'');return (b+e).slice(0,100)};
-async function uploadFile(f,pos){
- let name=f.name,j=await putProg('/api/upload?path='+enc(join(cwd,name)),f,(pos||'')+name);
- if(!j.ok&&/cannot create|bad path/.test(j.text)&&safeName(name)!==name){name=safeName(name);j=await putProg('/api/upload?path='+enc(join(cwd,name)),f,(pos||'')+name)}   // the card rejected the name: retry with a safe one
+// A drop may hold folders: expand them (webkitGetAsEntry) into {rel:'sub/dir/',file} items; plain files have rel ''.
+async function dropList(dt){
+ const ents=[...(dt.items||[])].map(i=>i.webkitGetAsEntry?i.webkitGetAsEntry():null).filter(Boolean),out=[];
+ if(!ents.length)return[...dt.files].map(f=>({rel:'',file:f}));
+ const walk=async(ent,rel)=>{if(ent.isFile){const f=await new Promise((res,rej)=>ent.file(res,rej));out.push({rel,file:f})}
+  else if(ent.isDirectory){const r=ent.createReader();for(;;){const es=await new Promise((res,rej)=>r.readEntries(res,rej));if(!es.length)break;for(const e of es)await walk(e,rel+ent.name+'/')}}};
+ for(const e of ents)await walk(e,'');return out}
+const relOf=f=>{const r=f.webkitRelativePath||'';return r.includes('/')?r.slice(0,r.lastIndexOf('/')+1):''};   // <input webkitdirectory>: "Folder/sub/name"
+async function uploadFile(f,pos,rel){
+ rel=rel||'';let name=f.name,j=await putProg('/api/upload?path='+enc(join(cwd,rel+name)),f,(pos||'')+rel+name);
+ if(!j.ok&&/cannot create|bad path/.test(j.text)&&safeName(name)!==name){name=safeName(name);j=await putProg('/api/upload?path='+enc(join(cwd,rel+name)),f,(pos||'')+rel+name)}   // the card rejected the name: retry with a safe one
  pickClose();msg(j.ok?'アップロードしました: '+name+(name!==f.name?'（'+f.name+' を改名）':''):'失敗: '+f.name+' — '+j.text);return j.ok}
-async function uploadAll(fs){sdBusy=true;let ok=0,bad=[];for(let i=0;i<fs.length;i++){const f=fs[i];if(join(cwd,f.name).length>=200){bad.push(f.name+'（パスが長すぎます: フォルダを含めて 199 文字まで）');if(fs.length===1)msg('アップロードできません: '+f.name+' はパスが長すぎます（フォルダを含めて 199 文字まで、いま '+join(cwd,f.name).length+' 文字）');continue}if(await uploadFile(f,fs.length>1?(i+1)+' / '+fs.length+'  ':''))ok++;else bad.push(f.name)}sdBusy=false;await ls();if(fs.length>1)msg(ok+' 個をアップロードしました'+(bad.length?'。失敗: '+bad.join(', '):''))}
+async function uploadAll(fs){   // File[] or [{rel,file}]: folders are created first (mkdir, shallow to deep), then the files
+ const items=[...fs].map(x=>x&&x.file?x:{rel:relOf(x),file:x});
+ sdBusy=true;let ok=0,bad=[];
+ const dirs=[...new Set(items.map(x=>x.rel).filter(Boolean))].sort((a,b)=>a.split('/').length-b.split('/').length);
+ for(const d of dirs){const r=await post('/api/mkdir?path='+enc(join(cwd,d.replace(/\/$/,''))));if(!r.startsWith('ok')&&!/exist|既に|same name|同じ/i.test(r)){bad.push(d+'（フォルダを作れません: '+r+'）')}}
+ for(let i=0;i<items.length;i++){const {rel,file:f}=items[i];const full=join(cwd,rel+f.name);
+  if(full.length>=200){bad.push(rel+f.name+'（パスが長すぎます: フォルダを含めて 199 文字まで）');if(items.length===1)msg('アップロードできません: '+f.name+' はパスが長すぎます（フォルダを含めて 199 文字まで、いま '+full.length+' 文字）');continue}
+  if(await uploadFile(f,items.length>1?(i+1)+' / '+items.length+'  ':'',rel))ok++;else bad.push(rel+f.name)}
+ sdBusy=false;await ls();if(items.length>1)msg(ok+' 件アップロードしました'+(bad.length?'。失敗: '+bad.join(', '):''))}
+async function uploadDir(){const fs=[...$('#updir').files];if(!fs.length)return;$('#updir').value='';uploadAll(fs)}
 async function upload(){const fs=[...$('#up').files];if(!fs.length){msg('ファイルを選んでください');return}$('#up').value='';uploadAll(fs)}
-{const dz=$('#dropzone');dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drop')});dz.addEventListener('dragleave',()=>dz.classList.remove('drop'));dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drop');uploadAll([...e.dataTransfer.files])});window.addEventListener('dragover',e=>e.preventDefault());window.addEventListener('drop',e=>e.preventDefault())}
+{const dz=$('#dropzone');dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drop')});dz.addEventListener('dragleave',()=>dz.classList.remove('drop'));dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drop');dropList(e.dataTransfer).then(uploadAll)});window.addEventListener('dragover',e=>e.preventDefault());window.addEventListener('drop',e=>e.preventDefault())}
 // ---- mount dialog (disk image: drives + contents; ROM: slots) ----
 function mountDlg(i){
  const e=sdRows[i],p=join(cwd,e.n);
@@ -541,7 +672,7 @@ async function romDlg(p,size,cell){
  let hd=null;try{hd=await(await fetch('/api/romhead?path='+enc(p),{cache:'no-store'})).json()}catch(e){}
  const c=cached(p);let type=c?c.type:0;
  const render=()=>{const m=mountedAt(p),pg=hd?romPages(hd.size,hd.h0,hd.h1,type):6;
-  let h='<div class="viewbox">'+hdr(esc(base(p)),'pickClose()')+(cell?'<div class="meta"><a onclick="cellBrowse(\''+cell+'\',\''+esc(dirOf(p))+'\')">← ROM の一覧へ</a></div>':'')+'<div class="segrow" style="margin:10px 0 6px;gap:10px"><select id="romtype" onchange="window._romType(+this.value)" title="マッパ。「自動判別」は ROM の内容から MegaROM のマッパを推定します。うまく動かないときは種類を指定してください">'+[0,1,2,3,4,5].map(t=>'<option value="'+t+'"'+(type===t?' selected':'')+'>'+TN[t]+'</option>').join('')+'</select><small class="dim">'+pageText(pg)+(hd?' · '+num(hd.size)+' バイト':'')+(c?' · キャッシュ済み':'')+'</small></div>';
+  let h='<div class="viewbox">'+hdr(esc(base(p)),'pickClose()')+(cell?'<div class="meta"><a onclick="cellBrowse(\''+cell+'\',\''+esc(dirOf(p))+'\')">← ROM の一覧へ</a></div>':'')+'<div class="segrow" style="margin:10px 0 6px;gap:10px"><select id="romtype" onchange="window._romType(+this.value)" title="マッパ。「自動判別」は ROM の内容から MegaROM のマッパを推定します。うまく動かないときは種類を指定してください">'+[0,1,2,3,4,5,11,12,13].map(t=>'<option value="'+t+'"'+(type===t?' selected':'')+'>'+TN[t]+'</option>').join('')+'</select><small class="dim">'+pageText(pg)+(hd?' · '+num(hd.size)+' バイト':'')+(c?' · キャッシュ済み':'')+'</small></div>';
   cartst.slots.forEach(x=>{if(x.set&&c&&x.shelf===c.i)h+='<div class="drv"><span><span class="lbl">スロット '+esc(x.slot)+'</span><span class="cur">'+esc(entName(x.shelf))+'</span> <small>'+TN[x.type]+'</small></span><span><span class="mnt" style="color:#7ee787;font-size:12px">マウント中</span> <button onclick="ejectCart(\''+x.slot+'\');pickClose()">アンマウント</button></span></div>'});
   const fr=rowsFor(pg).filter(r=>!cell||r.cell===cell);if(!fr.length)h+='<div class="meta">'+(cell?'この ROM（'+pageText(pg)+'）はスロット '+esc(cell)+' の空きに収まりません。マッパの指定を変えると収まることがあります。':pageText(pg)+' が空いているスロットがありません（vz80 が起動していないか、すべて使用中です）。')+'</div>';
   fr.forEach(r=>{h+='<div class="drv"><span><span class="lbl">スロット '+esc(r.cell)+'</span>'+(r.phys?'<small class="dim">カートリッジスロット</small>':'')+'</span><span><button onclick="mount(\''+esc(p)+'\',\''+r.cell+'\','+type+')">マウント</button></span></div>'});
@@ -563,51 +694,96 @@ function imgDlgRender(p,mode){
  const targets=fdRows().filter(r=>{const d=rowUnit(r);return d&&r.letter!=='—'&&!(r.kind==='internal'&&d.mode==='none')&&((d.kind==='hdd')===hd)});
  if(!targets.length)h+='<div class="meta">'+(hd?'仮想 HDD の行がありません。「ドライブ設定」で「仮想 HDD を追加」してから MSX を再起動してください。':'マウントできるドライブがありません。')+'</div>';
  targets.forEach(r=>{const d=rowUnit(r);h+=drow('ドライブ '+esc(r.letter)+' <small class="dim">'+esc(r.sub)+'</small>',d)});
-  h+='<div class="meta" style="margin-top:10px">'+(hd?'初回のマウントはイメージをキャッシュに取り込むため、48 MB で 5 分ほどかかります。':'中身を見るには一覧の「…」から「ブラウズ」を選んでください。')+'</div></div>';pick(h);return}
- h+='<div class="meta" style="margin:12px 0 4px;display:flex;justify-content:space-between;align-items:center"><span>イメージの内容'+(m.length?'（マウント中は読み取り専用）':'')+'</span><span id="iinfo"></span></div><div id="icrumb" class="meta" style="color:#cfc;margin:0 0 4px"></div><div id="ifiles" class="files body"></div>';
- h+='<div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><div id="idrop" class="dropzone"><input type="file" id="iup" multiple'+(m.length?' disabled':'')+'> <button onclick="imgUpload()"'+(m.length?' disabled':'')+'>イメージに追加</button><div class="meta">ここにファイルをドロップしても追加できます</div></div><button onclick="imgMkdir()" style="white-space:nowrap;margin:0"'+(m.length?' disabled':'')+'>フォルダ作成</button></div></div>';
- pick(h);const dz=$('#idrop');dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drop')});dz.addEventListener('dragleave',()=>dz.classList.remove('drop'));dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drop');if(!m.length)imgAddFiles(e.dataTransfer.files)});
+  h+='<div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center"><span class="meta">'+(hd?'ハードディスクは使った部分から順にキャッシュされます。':'')+'</span><button onclick="imgBrowse(\''+esc(p)+'\')">内容を見る</button></div></div>';pick(h);return}
+ h+='<div class="meta" style="margin:12px 0 4px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>イメージの内容'+(m.length?'<span class="mnt" style="margin-left:8px">マウント中（'+esc(m.join(', '))+'）: 書込のときだけ一時的にアンマウントします</span>':'')+'</span><span style="display:flex;gap:8px;align-items:center"><span id="iinfo"></span>'+(dimg&&dimg.parts&&dimg.parts.length>1?'<select onchange="imgSelectPart(+this.value)">'+dimg.parts.map((x,k)=>'<option value="'+k+'"'+(k===dimg.part?' selected':'')+'>パーティション '+(k+1)+'（'+(x.n*512/1048576).toFixed(0)+' MB）</option>').join('')+'</select>':'')+'<button onclick="imgDlgRender(\''+esc(p)+'\',\'mount\')">マウント…</button></span></div><div id="icrumb" class="meta" style="color:#cfc;margin:0 0 4px"></div><div id="ifiles" class="files body"></div>';
+ h+='<div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><div id="idrop" class="dropzone"><input type="file" id="iup" multiple> <button onclick="imgUpload()">イメージに追加</button> <button onclick="$(\'#iupdir\').click()">フォルダを追加</button><input type="file" id="iupdir" webkitdirectory multiple style="display:none" onchange="imgUploadDir()"><div class="meta">ここにファイルをドロップしても追加できます</div></div><button onclick="imgMkdir()" style="white-space:nowrap;margin:0"'+(m.length?' disabled':'')+'>フォルダ作成</button></div></div>';
+ pick(h);const dz=$('#idrop');dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drop')});dz.addEventListener('dragleave',()=>dz.classList.remove('drop'));dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drop');dropList(e.dataTransfer).then(imgAddFiles)});
  imgRender();
 }
-// ---- FAT12 image browser (client side; the whole image is fetched from the card and written back after a change) ----
-let dimg=null;   // {path,buf,bps,spc,res,nfats,rootn,spf,tot,rootOff,dataSec,nclu,stack:[{name,clu}]}
+// ---- disk image browser (client side, sparse) --------------------------------------------------------------
+// The image stays on the card: 4 KB chunks are fetched on demand (GET /api/file?off=&len=) and only the changed
+// chunks are written back (POST /api/upload?off=). FAT12 floppies and FAT12/FAT16 hard disk images, bare or with
+// an MSX-DOS 2 / Nextor partition table. A mounted image is unmounted for the write-back and mounted again
+// (the RP2350 first copies its own pending writes to the card; the remount re-reads the image). 2026-11-10.
+const CH=4096;
+let dimg=null;   // {path,size,chunks:Map(idx->{d,dirty}),parts:[{lba,n,t}],part,base,bps,spc,res,nfats,rootn,spf,tot,fat16,rootOff,dataSec,nclu,ok,stack:[{name,clu}]}
 const le16=(b,o)=>b[o]|b[o+1]<<8, le32=(b,o)=>(b[o]|b[o+1]<<8|b[o+2]<<16|b[o+3]<<24)>>>0;
 let sjis=null;try{sjis=new TextDecoder('shift_jis')}catch(e){sjis=new TextDecoder('latin1')}
 // MSX-DOS のファイル名は MSX 日本語文字セット（JIS X 0201 の半角カナに 1 バイトのひらがなを足したもの）
 const MSXJP='♠♥♣♦○●をぁぃぅぇぉゃゅょっ あいうえおかきくけこさしすせそ ｡｢｣､･ｦｧｨｩｪｫｬｭｮｯｰｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝﾞﾟたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわん  ';
 function msxStr(b){let s='';for(const c of b)s+=c<0x80?String.fromCharCode(c):MSXJP[c-0x80];return s.replace(/([かきくけこさしすせそたちつてとはひふへほ])ﾞ/g,(m,c)=>String.fromCharCode(c.charCodeAt(0)+1)).replace(/([はひふへほ])ﾟ/g,(m,c)=>String.fromCharCode(c.charCodeAt(0)+2))}   // ひらがなの濁点・半濁点は半角記号が続く: 表示では 1 文字に合成
+async function imgFetch(off,len){const r=await fetch('/api/file?path='+enc(dimg.path)+'&off='+off+'&len='+len,{cache:'no-store'});if(!r.ok)throw new Error('read '+off);return new Uint8Array(await r.arrayBuffer())}
+// make [off, off+len) resident; forWrite: chunks fully inside the range are created blank (no fetch), they get overwritten
+async function ensure(off,len,forWrite){
+ if(len<=0)return;const a=Math.floor(off/CH),b=Math.floor((off+len-1)/CH),runs=[];let run=null;
+ for(let i=a;i<=b;i++){const have=dimg.chunks.has(i),inside=forWrite&&i*CH>=off&&(i+1)*CH<=off+len;
+  if(!have&&inside){dimg.chunks.set(i,{d:new Uint8Array(CH),dirty:false});continue}
+  if(have){if(run){runs.push(run);run=null}continue}
+  if(run&&run.e===i-1)run.e=i;else{if(run)runs.push(run);run={s:i,e:i}}}
+ if(run)runs.push(run);
+ for(const r of runs){const o=r.s*CH,n=Math.min((r.e+1)*CH,dimg.size)-o;if(n<=0)continue;const d=await imgFetch(o,n);
+  for(let i=r.s;i<=r.e;i++){const c=new Uint8Array(CH);c.set(d.subarray((i-r.s)*CH,(i-r.s+1)*CH));dimg.chunks.set(i,{d:c,dirty:false})}}
+}
+function rd(off,len){const out=new Uint8Array(len);for(let p=0;p<len;){const i=Math.floor((off+p)/CH),o=(off+p)%CH,k=Math.min(CH-o,len-p);const c=dimg.chunks.get(i);if(!c)throw new Error('not loaded '+(off+p));out.set(c.d.subarray(o,o+k),p);p+=k}return out}
+const mark=(c,o,k)=>{c.dirty=true;(c.w||(c.w=[])).push([o,o+k])};   // bytes we wrote, per chunk: only these go to the card (the rest is re-read at save time)
+function wr(off,data){for(let p=0;p<data.length;){const i=Math.floor((off+p)/CH),o=(off+p)%CH,k=Math.min(CH-o,data.length-p);const c=dimg.chunks.get(i);if(!c)throw new Error('not loaded '+(off+p));c.d.set(data.subarray(p,p+k),o);mark(c,o,k);p+=k}}
+function fill(off,len,v){for(let p=0;p<len;){const i=Math.floor((off+p)/CH),o=(off+p)%CH,k=Math.min(CH-o,len-p);const c=dimg.chunks.get(i);if(!c)throw new Error('not loaded '+(off+p));c.d.fill(v,o,o+k);mark(c,o,k);p+=k}}
+const g16=o=>le16(rd(o,2),0);
 async function imgOpen(p){
  msg('イメージを読み込んでいます…');
- let buf;try{const r=await fetch('/api/file?path='+enc(p),{cache:'no-store'});if(!r.ok)throw 0;buf=new Uint8Array(await r.arrayBuffer())}catch(e){msg('読み込みに失敗しました');return}
- const b={path:p,buf,bps:le16(buf,11),spc:buf[13],res:le16(buf,14),nfats:buf[16],rootn:le16(buf,17),spf:le16(buf,22),tot:le16(buf,19),stack:[]};
- b.ok=b.bps===512&&b.spc>0&&b.spf>0&&b.nfats>0&&b.res>0&&b.tot*512<=buf.length;
- if(b.ok){b.rootOff=(b.res+b.nfats*b.spf)*512;b.dataSec=b.res+b.nfats*b.spf+Math.ceil(b.rootn*32/512);b.nclu=Math.floor((b.tot-b.dataSec)/b.spc)}
- dimg=b;imgDlgRender(p);
+ const row=sdRows.find(e=>join(cwd,e.n)===p),c=cached(p),size=row?row.s:(c?c.size:0);
+ dimg={path:p,size,chunks:new Map(),parts:[],part:0,ok:false,stack:[]};
+ try{await ensure(0,512)}catch(e){msg('読み込みに失敗しました');return}
+ const s0=rd(0,512),bpbOk=b=>le16(b,11)===512&&b[13]>0&&le16(b,14)>0&&b[16]>0&&le16(b,22)>0;
+ if(!bpbOk(s0)&&s0[510]===0x55&&s0[511]===0xAA)for(let i=0;i<4;i++){const o=0x1BE+i*16,lba=le32(s0,o+8),n=le32(s0,o+12);if(lba&&n&&(lba+n)*512<=size+511)dimg.parts.push({lba,n,t:s0[o+4]})}
+ try{await imgSetBase(dimg.parts.length?dimg.parts[0].lba*512:0)}catch(e){msg('読み込みに失敗しました');return}
+ imgDlgRender(p);
 }
-const fatGet=n=>{const f=dimg.buf,o=dimg.res*512+(n*3>>1);const v=le16(f,o);return n&1?v>>4:v&0xFFF};
-function fatSet(n,v){for(let k=0;k<dimg.nfats;k++){const f=dimg.buf,o=dimg.res*512+k*dimg.spf*512+(n*3>>1);if(n&1){f[o]=(f[o]&0x0F)|((v<<4)&0xF0);f[o+1]=v>>4}else{f[o]=v&0xFF;f[o+1]=(f[o+1]&0xF0)|((v>>8)&0x0F)}}}
-const chain=c=>{const r=[];let g=0;while(c>=2&&c<0xFF8&&g++<4096){r.push(c);c=fatGet(c)}return r};
-const cluOff=c=>(dimg.dataSec+(c-2)*dimg.spc)*512;
-function dirBuf(clu){if(!clu)return{segs:[{off:dimg.rootOff,len:dimg.rootn*32}]};return{segs:chain(clu).map(c=>({off:cluOff(c),len:dimg.spc*512}))}}
-function dirEntries(clu){const d=dirBuf(clu),out=[];for(const s of d.segs)for(let o=s.off;o<s.off+s.len;o+=32){const b=dimg.buf;if(b[o]===0)return out;if(b[o]===0xE5||(b[o+11]&0x0F)===0x0F||(b[o+11]&8))continue;const nb=b.slice(o,o+8);if(nb[0]===0x05)nb[0]=0xE5;const nm=msxStr(nb).trimEnd(),ex=msxStr(b.subarray(o+8,o+11)).trimEnd();const n=nm+(ex?'.'+ex:'');if(n==='.'||n==='..')continue;out.push({n,d:!!(b[o+11]&0x10),s:le32(b,o+28),clu:le16(b,o+26),off:o})}return out}
-function freeSlot(clu){const d=dirBuf(clu);for(const s of d.segs)for(let o=s.off;o<s.off+s.len;o+=32)if(dimg.buf[o]===0||dimg.buf[o]===0xE5)return o;
- if(!clu)return-1;const ch=chain(clu),n=allocClu(1);if(!n)return-1;fatSet(ch[ch.length-1],n[0]);return cluOff(n[0])}
-function allocClu(count){const r=[];for(let c=2;c<2+dimg.nclu&&r.length<count;c++)if(fatGet(c)===0)r.push(c);if(r.length<count)return null;r.forEach((c,i)=>{fatSet(c,i+1<r.length?r[i+1]:0xFFF);dimg.buf.fill(0,cluOff(c),cluOff(c)+dimg.spc*512)});return r}
+async function imgSetBase(base){   // a volume (bare image, or one partition): BPB, then the reserved sectors, FATs and root directory
+ dimg.base=base;dimg.ok=false;dimg.stack=[];await ensure(base,512);const b=rd(base,512);
+ const bps=le16(b,11),spc=b[13],res=le16(b,14),nfats=b[16],rootn=le16(b,17),spf=le16(b,22),tot=le16(b,19)||le32(b,32);
+ Object.assign(dimg,{bps,spc,res,nfats,rootn,spf,tot});
+ if(!(bps===512&&spc>0&&spf>0&&nfats>0&&res>0&&rootn>0&&tot>0&&base+tot*512<=dimg.size+511))return;
+ const rootsecs=Math.ceil(rootn*32/512);
+ dimg.rootOff=base+(res+nfats*spf)*512;dimg.dataSec=res+nfats*spf+rootsecs;dimg.nclu=Math.floor((tot-dimg.dataSec)/spc);dimg.fat16=dimg.nclu>=4085;
+ await ensure(base,dimg.dataSec*512);dimg.ok=true;
+}
+async function imgSelectPart(i){dimg.part=i;msg('パーティション '+(i+1)+' を読んでいます…');try{await imgSetBase(dimg.parts[i].lba*512)}catch(e){msg('読み込みに失敗しました');return}imgRender()}
+const fatOff=(k,n)=>dimg.base+(dimg.res+k*dimg.spf)*512+(dimg.fat16?n*2:(n*3>>1));
+const isEnd=c=>dimg.fat16?c>=0xFFF8:c>=0xFF8, EOC=()=>dimg.fat16?0xFFFF:0xFFF;
+const fatGet=n=>{const v=g16(fatOff(0,n));return dimg.fat16?v:(n&1?v>>4:v&0xFFF)};
+function fatSet(n,v){for(let k=0;k<dimg.nfats;k++){const o=fatOff(k,n);if(dimg.fat16){wr(o,Uint8Array.of(v&255,v>>8));continue}const b=rd(o,2);if(n&1){b[0]=(b[0]&0x0F)|((v<<4)&0xF0);b[1]=v>>4}else{b[0]=v&0xFF;b[1]=(b[1]&0xF0)|((v>>8)&0x0F)}wr(o,b)}}
+const chain=c=>{const r=[];let g=0;while(c>=2&&!isEnd(c)&&g++<65536){r.push(c);c=fatGet(c)}return r};
+const cluOff=c=>dimg.base+(dimg.dataSec+(c-2)*dimg.spc)*512, cluBytes=()=>dimg.spc*512;
+async function dirSegs(clu){const segs=clu?chain(clu).map(c=>({off:cluOff(c),len:cluBytes()})):[{off:dimg.rootOff,len:dimg.rootn*32}];for(const x of segs)await ensure(x.off,x.len);return segs}
+async function dirEntries(clu){const out=[];for(const s of await dirSegs(clu)){const b=rd(s.off,s.len);for(let o=0;o<s.len;o+=32){if(b[o]===0)return out;if(b[o]===0xE5||(b[o+11]&0x0F)===0x0F||(b[o+11]&8))continue;const nb=b.slice(o,o+8);if(nb[0]===0x05)nb[0]=0xE5;const nm=msxStr(nb).trimEnd(),ex=msxStr(b.subarray(o+8,o+11)).trimEnd();const n=nm+(ex?'.'+ex:'');if(n==='.'||n==='..')continue;out.push({n,d:!!(b[o+11]&0x10),s:le32(b,o+28),clu:le16(b,o+26),off:s.off+o})}}return out}
+async function freeSlot(clu){for(const s of await dirSegs(clu)){const b=rd(s.off,s.len);for(let o=0;o<s.len;o+=32)if(b[o]===0||b[o]===0xE5)return s.off+o}
+ if(!clu)return-1;const ch=chain(clu),n=await allocClu(1);if(!n)return-1;fatSet(ch[ch.length-1],n[0]);return cluOff(n[0])}
+async function allocClu(count){const r=[];for(let c=2;c<2+dimg.nclu&&r.length<count;c++)if(fatGet(c)===0)r.push(c);if(r.length<count)return null;
+ for(let i=0;i<r.length;i++){const c=r[i];fatSet(c,i+1<r.length?r[i+1]:EOC());await ensure(cluOff(c),cluBytes(),true);fill(cluOff(c),cluBytes(),0)}return r}
 function freeChain(c){chain(c).forEach(x=>fatSet(x,0))}
-function readFile(e){const out=new Uint8Array(e.s);let w=0;for(const c of chain(e.clu)){const k=Math.min(dimg.spc*512,e.s-w);if(k<=0)break;out.set(dimg.buf.subarray(cluOff(c),cluOff(c)+k),w);w+=k}return out}
+async function readFile(e){const out=new Uint8Array(e.s);let w=0;for(const c of chain(e.clu)){const k=Math.min(cluBytes(),e.s-w);if(k<=0)break;await ensure(cluOff(c),k);out.set(rd(cluOff(c),k),w);w+=k}return out}
 function dosName(n){n=n.trim().toUpperCase();if(!/^[\x21-\x7E]+$/.test(n)||/[\\\/:*?"<>|+,;=\[\]]/.test(n))return null;let [nm,...ext]=n.split('.');ext=ext.join('');if(!nm||nm.length>8||ext.length>3)return null;return nm.padEnd(8)+ext.padEnd(3)}
+// A name that is not 8.3 (upload / drop): upper case, NFKD, only A-Z 0-9 _ -, base 8 and extension 3, and ~1 ~2 ... when the
+// result is taken in that folder. Returns the 8.3 name or null. Hand-typed names (mkdir, rename) are still checked, not rewritten.
+function dos83auto(name,used,isDir){
+ const i=isDir?-1:name.lastIndexOf('.');let b=i>0?name.slice(0,i):name,e=i>0?name.slice(i+1):'';
+ const clean=x=>x.normalize('NFKD').toUpperCase().replace(/[^A-Z0-9_\-]+/g,'');
+ b=clean(b)||(isDir?'DIR':'FILE');e=clean(e).slice(0,3);
+ const taken=n=>used.some(u=>u.toUpperCase()===n),mk=bb=>bb+(e?'.'+e:'');
+ const first=mk(b.slice(0,8));if(!taken(first))return first;
+ for(let k=1;k<1000;k++){const t='~'+k,c=mk(b.slice(0,8-t.length)+t);if(!taken(c))return c}return null}
 function dosTime(){const d=new Date();return{t:(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),dt:((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate()}}
-function putEntry(off,name83,attr,clu,size){const b=dimg.buf,{t,dt}=dosTime();for(let i=0;i<11;i++)b[off+i]=name83.charCodeAt(i);b[off+11]=attr;b.fill(0,off+12,off+32);b[off+22]=t&255;b[off+23]=t>>8;b[off+24]=dt&255;b[off+25]=dt>>8;b[off+26]=clu&255;b[off+27]=clu>>8;b[off+28]=size&255;b[off+29]=(size>>8)&255;b[off+30]=(size>>16)&255;b[off+31]=(size>>>24)&255}
+function putEntry(off,name83,attr,clu,size){const b=new Uint8Array(32),{t,dt}=dosTime();for(let i=0;i<11;i++)b[i]=name83.charCodeAt(i);b[11]=attr;b[22]=t&255;b[23]=t>>8;b[24]=dt&255;b[25]=dt>>8;b[26]=clu&255;b[27]=clu>>8;b[28]=size&255;b[29]=(size>>8)&255;b[30]=(size>>16)&255;b[31]=(size>>>24)&255;wr(off,b)}
 const curClu=()=>dimg.stack.length?dimg.stack[dimg.stack.length-1].clu:0;
 let imgRows=[];
-function imgRender(){
+async function imgRender(){
  const v=$('#ifiles');if(!v)return;
- if(!dimg||!dimg.ok){v.innerHTML='<div class=meta>MSX-DOS 形式（FAT12）のディスクイメージとして読めません</div>';$('#icrumb').innerHTML='';return}
- const m=mountedAt(dimg.path).length>0;
- imgRows=dirEntries(curClu()).sort((a,b)=>(b.d|0)-(a.d|0)||a.n.localeCompare(b.n));
- let bc='<a onclick="imgUp(0)">'+esc(base(dimg.path))+'</a>';dimg.stack.forEach((s,i)=>{bc+=' / '+(i===dimg.stack.length-1?'<b>'+esc(s.name)+'</b>':'<a onclick="imgUp('+(i+1)+')">'+esc(s.name)+'</a>')});
+ if(!dimg||!dimg.ok){v.innerHTML='<div class=meta>MSX-DOS 形式（FAT12 / FAT16）のディスクイメージとして読めません</div>';$('#icrumb').innerHTML='';return}
+ try{imgRows=(await dirEntries(curClu())).sort((a,b)=>(b.d|0)-(a.d|0)||a.n.localeCompare(b.n))}catch(e){v.innerHTML='<div class=meta>読み込みに失敗しました</div>';return}
+ let bc='<a onclick="imgUp(0)">'+esc(base(dimg.path))+(dimg.parts.length>1?' <small class=dim>(パーティション '+(dimg.part+1)+')</small>':'')+'</a>';dimg.stack.forEach((s,i)=>{bc+=' / '+(i===dimg.stack.length-1?'<b>'+esc(s.name)+'</b>':'<a onclick="imgUp('+(i+1)+')">'+esc(s.name)+'</a>')});
  $('#icrumb').innerHTML=bc;
- let used=0;for(let c=2;c<2+dimg.nclu;c++)if(fatGet(c))used++;$('#iinfo').textContent='空き '+num((dimg.nclu-used)*dimg.spc*512)+' バイト';
+ let used=0;for(let c=2;c<2+dimg.nclu;c++)if(fatGet(c))used++;$('#iinfo').textContent=(dimg.fat16?'FAT16':'FAT12')+'  空き '+num((dimg.nclu-used)*cluBytes())+' バイト';
  let h=dimg.stack.length?'<div class="row"><span class="fn"><span class="ic">'+IC_DIR+'</span><span class="dir" onclick="imgUp('+(dimg.stack.length-1)+')">../</span></span><span></span></div>':'';
  imgRows.forEach((e,i)=>{h+=e.d?'<div class="row"><span class="fn"><span class="ic">'+IC_DIR+'</span><span class="dir" onclick="imgDown('+i+')">'+esc(e.n)+'/</span></span><span><button onclick="imgMenu(event,'+i+')">…</button></span></div>'
   :'<div class="row"><span class="fn"><span class="ic"></span>'+(textish(e.n)?'<span class="txt" onclick="imgView('+i+')">'+esc(e.n)+'</span>':'<span>'+esc(e.n)+'</span>')+'</span><span><small>'+num(e.s)+'</small><button onclick="imgMenu(event,'+i+')">…</button></span></div>'});
@@ -615,52 +791,94 @@ function imgRender(){
 }
 function imgDown(i){const e=imgRows[i];dimg.stack.push({name:e.n,clu:e.clu});imgRender()}
 function imgUp(n){dimg.stack.length=n;imgRender()}
-function imgMenu(ev,i){ev.stopPropagation();const e=imgRows[i],m=$('#ctxmenu'),ro=mountedAt(dimg.path).length>0;let h='';
+function imgMenu(ev,i){ev.stopPropagation();const e=imgRows[i],m=$('#ctxmenu');let h='';
  if(!e.d){if(textish(e.n))h+='<button onclick="imgView('+i+')">表示</button>';h+='<button onclick="imgDownload('+i+')">ダウンロード</button>'}
- if(!ro)h+='<button onclick="imgMvDlg('+i+')">移動…</button><button class="warn" onclick="imgDelAsk('+i+')">削除</button>';
- m.innerHTML=h||'<button disabled>（読み取り専用）</button>';m.style.display='block';m.style.left=Math.min(ev.clientX,innerWidth-190)+'px';m.style.top=Math.min(ev.clientY,innerHeight-160)+'px'}
-function imgDownload(i){const e=imgRows[i],a=document.createElement('a');a.href=URL.createObjectURL(new Blob([readFile(e)]));a.download=e.n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-async function imgSave(){msg('イメージを書き戻しています…');const r=await fetch('/api/file?path='+enc(dimg.path),{method:'POST',body:dimg.buf});const t=(await r.text()).trim();if(!r.ok){msg('書き戻しに失敗: '+t);await imgOpen(dimg.path);return false}msg('保存しました');refreshState();return true}
-function imgView(i){const e=imgRows[i],raw=readFile(e);let t=sjis.decode(raw);window._iedEof=/\x1A\s*$/.test(t);window._iedCrlf=/\r\n/.test(t);t=t.replace(/\x1A[\s\x1A]*$/,'');window._iedTxt=t;const ro=mountedAt(dimg.path).length>0,ascii=/^[\x00-\x7F]*$/.test(t);
- const m=$('#viewmodal');m.innerHTML='<div class="viewbox">'+hdr(esc(e.n),'viewClose()')+'<pre id="edpre"></pre><p style="margin:0">'+(ro?'<span class=meta>マウント中は読み取り専用です</span>':ascii?'<button onclick="imgEdit('+i+')">編集</button>':'<span class=meta>日本語（Shift_JIS）を含むファイルの編集は未対応です</span>')+'</p></div>';$('#edpre').textContent=t;m.style.display='flex';lockScroll(true)}
+ h+='<button onclick="imgRenameAsk('+i+')">名前を変更…</button><button onclick="imgMvDlg('+i+')">移動…</button><button class="warn" onclick="imgDelAsk('+i+')">削除</button>';
+ m.innerHTML=h;m.style.display='block';m.style.left=Math.min(ev.clientX,innerWidth-190)+'px';m.style.top=Math.min(ev.clientY,innerHeight-160)+'px'}
+async function imgDownload(i){const e=imgRows[i];msg('読み出しています…');let data;try{data=await readFile(e)}catch(x){msg('読み出しに失敗しました');return}msg('');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=e.n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+// Write the changed chunks back. A mounted image is unmounted first; the RP2350 copies its pending writes to the
+// card (the catalog's dirty flag clears), then the chunks go to the card, then the drives are mounted again (the
+// card copy is newer: a hard disk starts with a cold line cache, a floppy is imported again).
+async function imgSave(){
+ const dirty=[...dimg.chunks.entries()].filter(([i,c])=>c.dirty).map(([i])=>i).sort((a,b)=>a-b);
+ if(!dirty.length){msg('変更はありません');return true}
+ const ent=cached(dimg.path),drives=ent?fdst.drives.filter(d=>d.shelf===ent.i).map(d=>d.drive):[];
+ if(drives.length){
+  msg('書込のためマウントを一時解除しています…');
+  for(const d of drives){const r=await post('/api/eject?target='+d);if(!r.startsWith('ok')){msg('アンマウントに失敗: '+r);return false}}
+  const t0=Date.now();for(;;){await refreshState();const x=cached(dimg.path);if(!x||!x.dirty)break;if(Date.now()-t0>120000){msg('MSX 側の書き戻しが終わりません');return false}msg('MSX 側の未書込データを待っています…');await new Promise(r=>setTimeout(r,500))}
+ }
+ msg('イメージに書き込んでいます…');let ok=true;
+ for(let k=0;k<dirty.length;){let j=k;while(j+1<dirty.length&&dirty[j+1]===dirty[j]+1&&j-k<63)j++;
+  const off=dirty[k]*CH,n=Math.min((dirty[j]+1)*CH,dimg.size)-off;
+  let body;try{body=await imgFetch(off,n)}catch(e){ok=false;msg('読み直しに失敗しました');break}   // fresh copy of these chunks (the MSX may have written here since we loaded them), our bytes laid over it
+  for(let i=k;i<=j;i++){const c=dimg.chunks.get(dirty[i]),o=(dirty[i]-dirty[k])*CH;for(const [a,b] of (c.w||[]))if(o+a<n)body.set(c.d.subarray(a,Math.min(b,n-o)),o+a);c.d.set(body.subarray(o,o+Math.min(CH,n-o)))}
+  const r=await fetch('/api/upload?path='+enc(dimg.path)+'&off='+off,{method:'POST',body});if(!r.ok){ok=false;msg('書込に失敗: '+(await r.text()).trim());break}
+  for(let i=k;i<=j;i++){const c=dimg.chunks.get(dirty[i]);c.dirty=false;c.w=null}k=j+1}
+ if(drives.length){msg('マウントし直しています…');for(const d of drives){const r=await post('/api/mount?path='+enc(dimg.path)+'&target='+d);if(!r.startsWith('ok'))msg('再マウントに失敗: '+r)}}
+ if(ok)msg('保存しました');await refreshState();if(!ok)await imgOpen(dimg.path);return ok}
+async function imgView(i){const e=imgRows[i];let raw;try{raw=await readFile(e)}catch(x){msg('読み出しに失敗しました');return}let t=sjis.decode(raw);window._iedEof=/\x1A\s*$/.test(t);window._iedCrlf=/\r\n/.test(t);t=t.replace(/\x1A[\s\x1A]*$/,'');window._iedTxt=t;const ascii=/^[\x00-\x7F]*$/.test(t);
+ const m=$('#viewmodal');m.innerHTML='<div class="viewbox">'+hdr(esc(e.n),'viewClose()')+'<pre id="edpre"></pre><p style="margin:0">'+(ascii?'<button onclick="imgEdit('+i+')">編集</button>':'<span class=meta>日本語（Shift_JIS）を含むファイルの編集は未対応です</span>')+'</p></div>';$('#edpre').textContent=t;m.style.display='flex';lockScroll(true)}
 function imgEdit(i){const e=imgRows[i],m=$('#viewmodal');m.innerHTML='<div class="viewbox wide">'+hdr(esc(e.n),'viewClose()')+'<textarea id="edta"></textarea><p style="margin:0"><button onclick="imgEditSave('+i+')">保存</button> <button onclick="viewClose()">キャンセル</button></p></div>';$('#edta').value=window._iedTxt}
 async function imgEditSave(i){const e=imgRows[i];let t=$('#edta').value;if(!/^[\x00-\x7F]*$/.test(t)){msg('ASCII 以外の文字は保存できません');return}if(window._iedCrlf)t=t.replace(/\r?\n/g,'\r\n');if(window._iedEof)t+='\x1A';const data=new TextEncoder().encode(t);
- if(!imgWriteFile(curClu(),e.n,data,e)){msg('空き容量が足りません');return}viewClose();if(await imgSave())imgRender()}
-function imgWriteFile(dirClu,name,data,replace){const n83=dosName(name);if(!n83)return false;const need=Math.ceil(data.length/(dimg.spc*512));
- if(replace)freeChain(replace.clu);const cl=need?allocClu(need):null;if(need&&!cl){if(replace)fatSet(replace.clu,0xFFF);return false}
- cl&&cl.forEach((c,i)=>dimg.buf.set(data.subarray(i*dimg.spc*512,(i+1)*dimg.spc*512),cluOff(c)));
- const off=replace?replace.off:freeSlot(dirClu);if(off<0){cl&&freeChain(cl[0]);return false}putEntry(off,n83,0x20,cl?cl[0]:0,data.length);return true}
-async function imgAddFiles(fs){if(!dimg||!dimg.ok)return;const here=dirEntries(curClu());for(const f of fs){const n83=dosName(f.name);if(!n83){msg('MSX-DOS で使えない名前です: '+f.name+'（8.3 形式・英数字）');continue}const dup=here.find(e=>e.n.toLowerCase()===f.name.toLowerCase());if(dup&&dup.d){msg('同名のフォルダがあります: '+f.name);continue}
-  const data=new Uint8Array(await f.arrayBuffer());if(!imgWriteFile(curClu(),f.name,data,dup)){msg('空き容量が足りません: '+f.name);await imgOpen(dimg.path);return}}
- if(await imgSave())imgRender()}
+ if(!await imgWriteFile(curClu(),e.n,data,e)){msg('空き容量が足りません');return}viewClose();if(await imgSave())imgRender()}
+async function imgWriteFile(dirClu,name,data,replace){const n83=dosName(name);if(!n83)return false;const need=Math.ceil(data.length/cluBytes());
+ if(replace)freeChain(replace.clu);const cl=need?await allocClu(need):null;if(need&&!cl){if(replace)fatSet(replace.clu,EOC());return false}
+ if(cl)cl.forEach((c,i)=>wr(cluOff(c),data.subarray(i*cluBytes(),(i+1)*cluBytes())));
+ const off=replace?replace.off:await freeSlot(dirClu);if(off<0){if(cl)freeChain(cl[0]);return false}putEntry(off,n83,0x20,cl?cl[0]:0,data.length);return true}
+async function imgMakeDir(parentClu,name){   // a subdirectory; its cluster, or null (msg shown)
+ const n83=dosName(name);if(!n83||name.includes('.')){msg('MSX-DOS で使えないフォルダ名です: '+name);return null}
+ const cl=await allocClu(1);if(!cl){msg('空き容量が足りません');return null}const off=await freeSlot(parentClu);if(off<0){freeChain(cl[0]);msg('ディレクトリがいっぱいです');return null}
+ putEntry(off,n83,0x10,cl[0],0);putEntry(cluOff(cl[0]),'.          ',0x10,cl[0],0);putEntry(cluOff(cl[0])+32,'..         ',0x10,parentClu,0);return cl[0]}
+let imgDirMap=null;   // one upload batch: dropped folder path -> cluster, so a renamed folder (FINALFAN for FinalFantasy) is made once, not once per file (2026-11-10)
+async function imgDirFor(rel){   // "a/b/" under the current folder: existing or newly made (name made 8.3 if needed); -1 on failure
+ let clu=curClu(),key='';for(let name of rel.split('/').filter(Boolean)){key+=name+'/';if(imgDirMap&&imgDirMap.has(key)){clu=imgDirMap.get(key);continue}const here=await dirEntries(clu);let e=here.find(x=>x.n.toLowerCase()===name.toLowerCase());
+  if(e&&e.d){clu=e.clu;if(imgDirMap)imgDirMap.set(key,clu);continue}
+  if(!e&&(!dosName(name)||name.includes('.'))){const alt=dos83auto(name,here.map(x=>x.n),true);if(!alt){msg('フォルダ名を 8.3 形式にできません: '+name);return-1}msg('フォルダ '+name+' を '+alt+' として作ります');name=alt;e=here.find(x=>x.n.toLowerCase()===name.toLowerCase());if(e&&e.d){clu=e.clu;if(imgDirMap)imgDirMap.set(key,clu);continue}}
+  if(e){msg('同名のファイルがあります: '+name);return-1}const c=await imgMakeDir(clu,name);if(c===null)return-1;clu=c;if(imgDirMap)imgDirMap.set(key,clu)}return clu}
+async function imgAddFiles(fs){if(!dimg||!dimg.ok)return;const items=[...fs].map(x=>x&&x.file?x:{rel:relOf(x),file:x});let n=0;imgDirMap=new Map();
+ const renamed=[];
+ for(const {rel,file:f} of items){
+  const dir=await imgDirFor(rel);if(dir<0){await imgOpen(dimg.path);return}
+  const here=await dirEntries(dir);let name=f.name;
+  if(!dosName(name)){const alt=dos83auto(name,here.map(e=>e.n),false);if(!alt){msg('8.3 形式の名前にできません: '+f.name);continue}renamed.push(f.name+' → '+alt);name=alt}
+  const dup=here.find(e=>e.n.toLowerCase()===name.toLowerCase());if(dup&&dup.d){msg('同名のフォルダがあります: '+name);continue}
+  msg('イメージに書き込んでいます: '+rel+name);const data=new Uint8Array(await f.arrayBuffer());if(!await imgWriteFile(dir,name,data,dup)){msg('空き容量が足りません: '+name);await imgOpen(dimg.path);return}n++}
+ if(renamed.length)note('名前を 8.3 形式に変えました',renamed.map(esc).join('<br>'));
+ if(!n){imgRender();return}if(await imgSave())imgRender()}
+async function imgUploadDir(){const fs=[...$('#iupdir').files];if(!fs.length)return;$('#iupdir').value='';await imgAddFiles(fs)}
 async function imgUpload(){const fs=$('#iup').files;if(!fs.length){msg('ファイルを選んでください');return}await imgAddFiles(fs);const u=$('#iup');if(u)u.value=''}
-async function imgMkdir(){const n=await prompt2('フォルダ作成','イメージ内の '+esc(dimg.stack.map(s=>s.name).join('/')||'ルート')+' に新しいフォルダを作ります（8 文字までの英数字）。','','作成');if(n===null)return;const n83=dosName(n);if(!n83||n.includes('.')){msg('MSX-DOS で使えない名前です');return}
- if(dirEntries(curClu()).some(e=>e.n.toLowerCase()===n.trim().toLowerCase())){msg('同じ名前があります');return}
- const cl=allocClu(1);if(!cl){msg('空き容量が足りません');return}const off=freeSlot(curClu());if(off<0){freeChain(cl[0]);msg('ディレクトリがいっぱいです');return}
- putEntry(off,n83,0x10,cl[0],0);putEntry(cluOff(cl[0]),'.          ',0x10,cl[0],0);putEntry(cluOff(cl[0])+32,'..         ',0x10,curClu(),0);
- if(await imgSave())imgRender()}
+async function imgMkdir(){const n=await prompt2('フォルダ作成','イメージ内の '+esc(dimg.stack.map(s=>s.name).join('/')||'ルート')+' に新しいフォルダを作ります（8 文字までの英数字）。','','作成');if(n===null)return;const nn=n.trim();if(!nn)return;
+ if((await dirEntries(curClu())).some(e=>e.n.toLowerCase()===nn.toLowerCase())){msg('同じ名前があります');return}
+ if(await imgMakeDir(curClu(),nn)===null)return;if(await imgSave())imgRender()}
+async function imgRenameAsk(i){const e=imgRows[i];const n=await prompt2('名前を変更',esc(e.n)+' の新しい名前（8.3 形式の英数字）',e.n,'変更');if(n===null)return;const nn=n.trim();if(!nn||nn.toUpperCase()===e.n.toUpperCase())return;
+ const n83=dosName(nn);if(!n83||(e.d&&nn.includes('.'))){msg('MSX-DOS で使えない名前です');return}
+ if((await dirEntries(curClu())).some(x=>x.off!==e.off&&x.n.toUpperCase()===nn.toUpperCase())){msg('同じ名前があります');return}
+ const b=new Uint8Array(11);for(let k=0;k<11;k++)b[k]=n83.charCodeAt(k);if(b[0]===0xE5)b[0]=0x05;wr(e.off,b);if(await imgSave())imgRender()}
 async function imgDelAsk(i){const e=imgRows[i];if(!await ask('削除',esc(e.n)+(e.d?' フォルダ':'')+' をイメージから削除します。よろしいですか？','削除',true))return;
- if(e.d&&dirEntries(e.clu).length){msg('フォルダが空ではありません');return}dimg.buf[e.off]=0xE5;if(e.clu>=2)freeChain(e.clu);if(await imgSave())imgRender()}
-async function imgMvDlg(i){const e=imgRows[i];let stack=dimg.stack.slice();const render=()=>{const clu=stack.length?stack[stack.length-1].clu:0,dirs=dirEntries(clu).filter(x=>x.d&&x.off!==e.off);
+ if(e.d&&(await dirEntries(e.clu)).length){msg('フォルダが空ではありません');return}wr(e.off,Uint8Array.of(0xE5));if(e.clu>=2)freeChain(e.clu);if(await imgSave())imgRender()}
+async function imgMvDlg(i){const e=imgRows[i];let stack=dimg.stack.slice();const render=async()=>{const clu=stack.length?stack[stack.length-1].clu:0,dirs=(await dirEntries(clu)).filter(x=>x.d&&x.off!==e.off);
   let h='<div class="pickbox">'+hdr('移動: '+esc(e.n),'askDone(null)')+'<div class="meta" style="margin:8px 0 4px">移動先のフォルダ（イメージ内）</div><div class="meta" style="color:#cfc">'+esc(base(dimg.path)+(stack.length?' / '+stack.map(s=>s.name).join(' / '):''))+'</div><div class="files" style="max-height:40vh;overflow:auto">';
   if(stack.length)h+='<div class="row"><span class="fn"><span class="ic">'+IC_DIR+'</span><span class="dir" onclick="window._imvUp()">../</span></span><span></span></div>';
   dirs.forEach((d,k)=>{h+='<div class="row"><span class="fn"><span class="ic">'+IC_DIR+'</span><span class="dir" onclick="window._imvDown('+k+')">'+esc(d.n)+'/</span></span><span></span></div>'});
   h+=(dirs.length?'':'<div class=meta>（サブフォルダはありません）</div>')+'</div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button onclick="askDone(null)">キャンセル</button><button onclick="askDone(true)"'+(clu===curClu()?' disabled':'')+'>ここに移動</button></div></div>';
   const m=$('#askmodal');m.innerHTML=h;m.style.display='flex';window._imvDown=k=>{stack.push({name:dirs[k].n,clu:dirs[k].clu});render()};window._imvUp=()=>{stack.pop();render()}};
  const ok=await new Promise(res=>{window._askRes=res;render()});if(!ok)return;
- const dst=stack.length?stack[stack.length-1].clu:0;if(dirEntries(dst).some(x=>x.n===e.n)){msg('移動先に同じ名前があります');return}
- const off=freeSlot(dst);if(off<0){msg('移動先のディレクトリがいっぱいです');return}dimg.buf.set(dimg.buf.slice(e.off,e.off+32),off);dimg.buf[e.off]=0xE5;
- if(e.d){const dd=cluOff(e.clu)+32;dimg.buf[dd+26]=dst&255;dimg.buf[dd+27]=dst>>8}
+ const dst=stack.length?stack[stack.length-1].clu:0;if((await dirEntries(dst)).some(x=>x.n===e.n)){msg('移動先に同じ名前があります');return}
+ const off=await freeSlot(dst);if(off<0){msg('移動先のディレクトリがいっぱいです');return}wr(off,rd(e.off,32));wr(e.off,Uint8Array.of(0xE5));
+ if(e.d){await ensure(cluOff(e.clu),64);wr(cluOff(e.clu)+32+26,Uint8Array.of(dst&255,dst>>8))}
  if(await imgSave())imgRender()}
 function seg(id,v){document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',+b.dataset.v===v))}
 let st=null, self=null;
+let tickBusy=false;
 async function tick(){
+ if(tickBusy)return; tickBusy=true;   // never queue a second poll behind one still waiting (the backlog would delay the recovery)
  try{
-  const j=await(await fetch('/api/status',{cache:'no-store'})).json(); self=j;
+  const j=await(await fetch('/api/status',{cache:'no-store',timeout:POLL_MS})).json(); self=j;
   $('#wifi').textContent=j.wifi==='up'?'Wi-Fi接続済':j.wifi==='joining'?'Wi-Fi接続中...':'Wi-Fi未設定';
   $('#hname').textContent=j.name||''; document.title='VZ80'+(j.name?' - '+j.name:'');
   if(j.link&&(j.link.rx===0||j.link.ok_ago_ms>8000))throw new Error('rp2350 silent');
-  const jt=await api('jstatus'); if(!jt.startsWith('{'))throw new Error(jt.trim()||'rp2350 no reply'); const s=JSON.parse(jt); st=s;
+  const jt=await api('jstatus',POLL_MS); if(!jt.startsWith('{'))throw new Error(jt.trim()||'rp2350 no reply'); const s=JSON.parse(jt); st=s;
   const rows=[
    ['ファームウェア',esc(s.fw)],
    ['基板バージョン',esc(s.board||'—')],
@@ -670,109 +888,265 @@ async function tick(){
    ['Wi-Fi MACアドレス',esc(j.mac)],['IPアドレス',esc(j.ip)]];
   const rows2=[
    ['RAM',s.ram_kb+' KB'+(s.ram_set&&s.ram_set!=s.ram_kb?'（設定 '+s.ram_set+' KB は次の起動から）':'')],
+   ['機種',s.machine==1?'turboR（'+(s.cpu==='r800'?'R800':'Z80')+' モード）'+(s.machine_set!=1?'<br><small class="dim">設定は '+realMachine(s)+': 次の起動から</small>':''):realMachine(s)+(s.machine_set==1?'<br><small class="dim">設定は turboR: 次の起動から</small>':'')],
    ['VRAM',s.vram_kb+' KB'],
    ['FDC',fdst.fdc?esc(fdst.fdc)+'<br><small class="dim">'+esc(fdst.iface||'')+'</small>':'—'],
    ['クロック周波数',s.clk_hz?(s.clk_hz/1e6).toFixed(2)+' MHz':'<span class=err>なし</span>'],
    ['稼働時間',fmtUp(j.uptime)]];
   $('#info').innerHTML=rows.map(([k,v])=>'<span>'+k+'</span><span>'+v+'</span>').join('');$('#info2').innerHTML=rows2.map(([k,v])=>'<span>'+k+'</span><span>'+v+'</span>').join('');
+  seg('segmachine',s.machine_set==1?1:0); $('#trbtn').style.display=s.machine_set==1?'':'none'; if(s.machine_set==1&&Date.now()-trAt>15000&&!trBusy)trRefresh(); const mb=$('#segmachine [data-v="0"]'); if(mb&&mb.textContent!==realMachine(s))mb.textContent=realMachine(s); if(trMachine!==s.machine_set){trMachine=s.machine_set;trRefresh()}else if(trSt&&trSt.roles.some(r=>r.role==='opening'&&r.applied))trRender();
   seg('segspeed',[0,1,2].includes(s.speed)?s.speed:1); seg('segvdp',[6,7,8,12].includes(s.vdpgap)?s.vdpgap:-1); seg('segclk',[150,200,250,300].includes(s.sysclk_set)?s.sysclk_set:-1); seg('segram',[64,256,512,1024].includes(s.ram_set)?s.ram_set:64);
   $('#cfginfo').innerHTML=s.fault?'<span class=err>BUS FAULT</span>':'';
+  $('#addrwarn').style.display=s.addr_fault?'block':'none';   // detail (e.g. "A10/A11 OR") stays in jstatus / console `status`, not on the user-facing banner
+  {const live=!!s.scc_cart, pend=(cartst.slots||[]).some(x=>x.set&&[5,6,7].includes(+x.type))||(smap.slots||[]).some(p=>(p.subs||[]).some(q=>(q.pages||[]).some(c=>c.k==='cart'&&[5,6,7].includes(+c.type))));
+   $('#scccard').style.display=(live||pend)?'block':'none';
+   $('#sccinfo').innerHTML=live?'スロット '+esc(s.scc_cell||'?')+' の SCC が有効です'+(s.board!=='V2.0'?'<br><span class=err>音の出力は V2.0 基板のみ</span>':''):'SCC カートリッジは再起動後に有効になります';
+   $('#sccvol').disabled=!(live&&s.board==='V2.0'); $('#sccbox').style.opacity=$('#sccvol').disabled?'0.5':'1';
+   if(document.activeElement!==$('#sccvol')){const v=s.scc_vol||350;$('#sccvol').value=v;$('#sccvolv').textContent=v+' %'}}
+  // FM (MSX-MUSIC) card: board 2.0 only (the emulation needs the audio output); an RP before 2.0.0 has no "fm" field
+  {const has=s.fm!==undefined&&s.board==='V2.0'; $('#fmcard').style.display=has?'block':'none';
+   if(has){seg('segfm',+s.fm);$('#fminfo').innerHTML='本体の FM 音源: '+(s.fm_has?'あり':'なし')+'<br>現在: '+(s.fm_emu?'vz80 が合成':'本体の FM 音源を使用');
+    $('#fmvol').disabled=!s.fm_emu;$('#fmbox').style.opacity=s.fm_emu?'1':'0.5';
+    if(document.activeElement!==$('#fmvol')){const v=s.fm_vol||350;$('#fmvol').value=v;$('#fmvolv').textContent=v+' %'}}}
+  {const pv=$('#pcmvol');if(pv){pv.disabled=s.board!=='V2.0';$('#pcmbox').style.opacity=pv.disabled?'0.5':'1';if(document.activeElement!==pv){const v=s.pcm_vol||350;pv.value=v;$('#pcmvolv').textContent=v+' %'}}}
   $('#fwinfo').textContent=fwSel?fwSel:('現在 '+s.fw+' — パッケージ (.vzp) を選んでください');
   $('#restartnote').style.display=s.restart_needed?'block':'none';
+  $('#rsfloat').style.display=s.restart_needed?'flex':'none';
   const trial=s.slot==='B'||j.esp_pending; $('#trial').style.display=trial?'block':'none';
-  if(trial)$('#trialtxt').innerHTML='<b>テスト起動中:</b> RP2350 '+esc(s.fw)+(s.slot==='B'?'（スロット B）':'（確定済み）')+' · ESP32 '+esc(j.version)+(j.esp_pending?'（未確定）':'（確定済み）');
-  if(stale){setStale(false);refreshState()}
- }catch(e){const rp=/rp2350/.test(String(e))||(self&&self.link&&self.link.ok_ago_ms>8000);setStale(true,rp?'VZ80が応答していません。起動または再起動を待っています…':'vz80 と通信できません（'+esc(String(e).slice(0,60))+'）。復帰を待っています…')}
+  if(trial)$('#trialtxt').innerHTML='<b>テスト起動中:</b> V'+esc(String(s.slot==='B'?s.fw:j.version).replace(/^v/i,''));   // one version: both parts come from the same package
+  if(stale){setStale(false);gotFull=false;refreshState()}   // back: full VRAM again (the RP may have restarted)
+ }catch(e){const rp=/rp2350/.test(String(e))||(self&&self.link&&self.link.ok_ago_ms>8000);setStale(true,rp?'VZ80が応答していません。起動または再起動を待っています…':'VZ80と通信できません（'+esc(e.name==='AbortError'?'応答なし':String(e).slice(0,60))+'）。復帰を待っています…')}
+ finally{tickBusy=false}
 }
 async function cfg(k,v){await api('set '+k+' '+v);const r=await api('save');msg(r.startsWith('ok')?'設定を反映しました':r.trim());tick()}
 // ---- dialogs ----
+// ---- presets: CPU settings, PCM volume, drive configuration and mounts, as a list on the card (/vz80/presets.json) ----
+const PRESET_PATH='/vz80/presets.json';let presets=null;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+// built-ins: speed Max, VDP 8 μs, 150 MHz, 1024 KB; the machine as it is or turboR; disk system none (internal FDD as A) / Nextor (FDD + HDD) / DOS 1 (two FDDs)
+function mkBuiltin(name,machine,ds){const p={id:uid(),name,builtin:1,cpu:{speed:1,machine,vdpgap:8,sysclk:150,ram:1024},int:[{mode:ds?'none':'physical'},{mode:'none'}],rows:[],carts:[]};
+ if(ds==='nextor'){p.rows=[{kind:'fdd'},{kind:'hdd'}];p.carts=[{cell:'0-1',path:DSYS.nextor.path,type:3}]}if(ds==='dos1'){p.rows=[{kind:'fdd'},{kind:'fdd'}];p.carts=[{cell:'0-1',path:DSYS.dos1.path,type:1}]}return p}
+const builtins=()=>[mkBuiltin('標準',0,''),mkBuiltin('標準 (Nextor)',0,'nextor'),mkBuiltin('標準 (DOS1)',0,'dos1'),mkBuiltin('turboR',1,''),mkBuiltin('turboR (Nextor)',1,'nextor'),mkBuiltin('turboR (DOS1)',1,'dos1')];
+async function postBody(url,body){const r=await fetch(url,{method:'POST',body});return(await r.text()).trim()}
+async function presetsLoad(){if(presets)return;try{const r=await fetch('/api/file?path='+enc(PRESET_PATH),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&Array.isArray(j.presets)){presets=j.presets;return}}}catch(e){}presets=builtins();await presetsSave()}
+async function presetsSave(){const r=await postBody('/api/upload?path='+enc(PRESET_PATH),JSON.stringify({v:1,presets}));if(!r.startsWith('ok'))msg('プリセットの保存に失敗: '+r)}
+const pathOf=i=>{const e=cat.entries.find(x=>x.i===i);return e?e.path:null};
+function captureState(name){const s=st||{};return {id:uid(),name,cpu:{speed:s.speed,machine:s.machine_set,vdpgap:s.vdpgap,sysclk:s.sysclk_set,ram:s.ram_set,slotexp:s.slotexp||0},pcmvol:s.pcm_vol,
+ int:intUnits().map(d=>({mode:modeKey(d),path:d.mode==='virtual'&&d.shelf>=0?pathOf(d.shelf):null,wp:!!d.wp})),
+ rows:rowUnits().map(d=>({kind:d.kind,path:d.shelf>=0?pathOf(d.shelf):null,wp:!!d.wp})),
+ carts:(cartst.pending||[]).map(c=>({cell:String(c.slot),path:pathOf(c.shelf),type:+c.type||0})).filter(c=>c.path)}}
+function presetSummary(p){const c=p.cpu||{},cs=p.carts||[],isds=x=>DSYS.nextor.re.test(base(x.path||''))||DSYS.dos1.re.test(base(x.path||''));const ds=cs.find(x=>DSYS.nextor.re.test(base(x.path||'')))?'Nextor':cs.find(x=>DSYS.dos1.re.test(base(x.path||'')))?'DOS 1':'ディスクシステムなし';
+ const nf=(p.rows||[]).filter(r=>r.kind==='fdd').length,nh=(p.rows||[]).filter(r=>r.kind==='hdd').length,imgs=(p.rows||[]).concat(p.int||[]).filter(r=>r.path).length,roms=cs.filter(x=>!isds(x)).length;
+ return (c.machine==1?'turboR':realMachine(st))+' · '+ds+(nf||nh?' · 仮想 FDD×'+nf+(nh?' HDD×'+nh:''):'')+(imgs?' · イメージ '+imgs:'')+(roms?' · ROM '+roms:'')}
+// ROM 認識: every cached ROM with its mapper type and where that came from; a select per row sets it by hand (source user).
+const TSRC={db:'データベース',user:'手動',learn:'学習',known:'既知',name:'ファイル名'};
+async function romTypesDlg(){pick('<div class="pickbox"><h2>ROM 認識</h2><div class="meta" style="margin-top:8px">読み込んでいます…</div></div>');await refreshState();romTypesRender()}
+function romTypesRender(){const es=(cat.entries||[]).filter(e=>!e.lines&&e.type!==9&&e.type!==10&&!/\.(dsk|dim|img|hdd)$/i.test(e.path)&&e.tsrc!=='known'&&e.tsrc!=='name'&&!/^\/vz80\/turbor\/A1(GT|ST)FIRM\.ROM$/i.test(e.path));
+ let h='<div class="pickbox" style="width:min(696px,92vw);max-height:92vh;display:flex;flex-direction:column">'+hdr('ROM 認識','pickClose()')+'<div class="meta" style="margin:8px 0 4px">キャッシュにある ROM のマッパ種別です。マッパの判定に失敗して起動しない場合などに変更してください。変更はその ROM の次のマウントか再起動から有効です。</div>';
+ if(!es.length)h+='<div class="meta dim">種別の確認が要る ROM はキャッシュにありません。</div>';
+ h+='<div style="overflow-y:auto;min-height:0;flex:1 1 auto">'+es.map(e=>{const live=cartst.slots.find(x=>x.set&&x.shelf===e.i),firm=/^\/vz80\/turbor\/A1(GT|ST)FIRM\.ROM$/i.test(e.path);
+  const src=firm?'turboR のファームウェア ROM':e.tsrc?TSRC[e.tsrc]||e.tsrc:(e.type?'推定':'自動判別'+(live?'（起動時の推定: '+TN[live.type]+'）':''));
+  const opts=[0,1,2,3,4,5,11,12,13].concat(e.type>5&&e.type<11?[e.type]:[]).map(t=>'<option value="'+t+'"'+(t===e.type?' selected':'')+'>'+TN[t]+'</option>').join('');   // the SCC-I placeholders and the Panasonic firmware are not choices here (file name / turboR set decide them); a current such type is shown but not offered otherwise
+  return '<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:5px 0;border-top:1px solid #2a2f38"><div style="min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+esc(e.path)+'">'+esc(base(e.path))+'</div><small class="dim">'+num(e.size)+' バイト · '+esc(src)+(live?' · スロット '+esc(live.slot):'')+'</small></div>'+(firm?'<span class="dim" style="font-size:12px">—</span>':'<select onchange="romTypeSet('+e.i+',this.value)">'+opts+'</select>')+'</div>'}).join('')+'</div>';
+ h+='<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap;flex:0 0 auto"><button onclick="romTypesDbApply()" title="手動で選んだもの以外を MAME のデータベース（CC0）で引き直します（自動判別・推定・学習・以前のデータベース判定が対象）">データベースで再判定</button><button onclick="pickClose()">閉じる</button></div></div>';
+ pick(h);window._dlgRefresh=romTypesRender}
+async function romTypeSet(i,t){t=+t;const r=await api('shelf type '+i+' '+t+(t?' user':''));if(!r.startsWith('ok')){msg(r.trim());return}
+ // a cell that carries this ROM for the next start keeps its own type (set at mount time): bring it along, then the restart applies it
+ const cells=[...new Set([...(cartst.pending||[]).filter(x=>x.shelf===i).map(x=>String(x.slot)),...(cartst.slots||[]).filter(x=>x.set&&x.shelf===i&&!x.firm).map(x=>String(x.slot))])];
+ for(const c of cells){const r2=await api('cart set '+c+' '+i+' '+t);if(!r2.startsWith('ok'))msg('スロット '+c+': '+r2.trim())}
+ await refreshState();romTypesRender();if(cells.length)msg('種別を保存しました。スロット '+cells.join(', ')+' は MSX の再起動で反映されます');else msg(t?'種別を保存しました（次のマウントから）':'自動判別に戻しました')}
+async function romTypesDbApply(){const r=await post('/api/romdb');msg(r.trim());await refreshState();romTypesRender()}
+async function presetDlg(){pick('<div class="pickbox"><h2>プリセット</h2><div class="meta" style="margin-top:8px">読み込んでいます…</div></div>');await presetsLoad();presetRender()}
+function presetRender(){
+ let h='<div class="pickbox" style="width:min(600px,94vw)">'+hdr('プリセット','pickClose()')+'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px"><button onclick="presetSaveNew()">現在の設定をプリセットとして保存</button><button onclick="presetRestoreBuiltin()">組込プリセットを復元</button></div><div id="prows">';
+ h+=presets.map((p,i)=>'<div class="segrow prow" data-i="'+i+'" style="flex-wrap:nowrap"><span class="grip" title="ドラッグで並べ替え">≡</span><a href="#" onclick="presetApplyAsk('+i+');return false" title="このプリセットを適用します"><span style="font-weight:600">'+esc(p.name)+'</span><br><small class="dim">'+esc(presetSummary(p))+'</small></a><button class="more" onclick="presetMenu(event,'+i+')" title="メニュー">…</button></div>').join('')||'<div class="meta">プリセットがありません。</div>';
+ h+='</div><div class="meta" style="margin-top:10px">名前をクリックすると適用します（再起動で反映されます）。≡ をドラッグすると並べ替えられます。プリセットは SD カードの '+PRESET_PATH+' に保存されます。</div></div>';
+ pick(h);presetDrag();
+}
+function presetDrag(){const box=$('#prows');if(!box)return;let drag=null;
+ box.querySelectorAll('.grip').forEach(g=>g.addEventListener('pointerdown',e=>{drag=g.closest('.prow');drag.classList.add('drag');g.setPointerCapture(e.pointerId);e.preventDefault()}));
+ box.addEventListener('pointermove',e=>{if(!drag)return;const y=e.clientY;let over=null;for(const r of box.children){const b=r.getBoundingClientRect();if(y<b.top+b.height/2){over=r;break}}
+  box.querySelectorAll('.prow').forEach(r=>r.classList.remove('over'));if(over&&over!==drag)over.classList.add('over');if(over!==drag){if(over)box.insertBefore(drag,over);else box.appendChild(drag)}});
+ const done=async()=>{if(!drag)return;drag.classList.remove('drag');box.querySelectorAll('.prow').forEach(r=>r.classList.remove('over'));const order=[...box.children].map(r=>+r.dataset.i);drag=null;if(order.join()===presets.map((_,i)=>i).join())return;presets=order.map(i=>presets[i]);await presetsSave();presetRender()};
+ box.addEventListener('pointerup',done);box.addEventListener('pointercancel',done);
+}
+// a text question on the ask modal
+function askText(title,label,value,ok){return new Promise(res=>{const m=$('#askmodal');m.innerHTML='<div class="pickbox">'+hdr(esc(title),'askDone(false)')+'<div style="margin:12px 0 4px">'+label+'</div><input id="asktxt" type="text" value="'+esc(value||'')+'" maxlength="40" style="width:100%;box-sizing:border-box;margin:4px 0 10px"><div style="display:flex;gap:8px;justify-content:flex-end"><button onclick="askDone(false)">キャンセル</button><button onclick="askDone(true)">'+esc(ok||'OK')+'</button></div></div>';m.style.display='flex';const t=$('#asktxt');window._askRes=v=>res(v?t.value.trim():null);setTimeout(()=>{t.focus();t.select();t.onkeydown=e=>{if(e.key==='Enter')askDone(true)}},50)})}
+async function presetSaveNew(){const name=await askText('プリセットを保存','いまの CPU 設定、PCM 音量、ドライブ構成、マウント状態を保存します。名前:','プリセット '+(presets.length+1),'保存');if(!name)return;presets.unshift(captureState(name));await presetsSave();presetRender();msg('プリセット「'+name+'」を保存しました')}
+async function presetRestoreBuiltin(){if(!await ask('組込プリセットを復元','組込プリセット 6 本（標準、標準 (Nextor)、標準 (DOS1)、turboR、turboR (Nextor)、turboR (DOS1)）を一覧の先頭に追加します。同じ名前のものが残っていても追加します。','追加'))return;presets=builtins().concat(presets);await presetsSave();presetRender()}
+function presetMenu(ev,i){ev.stopPropagation();const m=$('#ctxmenu');m.innerHTML='<button onclick="presetRename('+i+')">名前の変更</button><button onclick="presetDup('+i+')">複製</button><button onclick="presetOverwrite('+i+')">現在の設定で上書き</button><button class="warn" onclick="presetDel('+i+')">削除</button>';m.style.display='block';m.style.left=Math.min(ev.clientX,innerWidth-220)+'px';m.style.top=Math.min(ev.clientY,innerHeight-160)+'px'}
+async function presetRename(i){const p=presets[i];const name=await askText('名前の変更','「'+esc(p.name)+'」の新しい名前:',p.name,'変更');if(!name||name===p.name)return;p.name=name;await presetsSave();presetRender()}
+async function presetDup(i){const p=presets[i];if(!await ask('複製','「'+esc(p.name)+'」の複製を直後に作ります。','複製'))return;const q=JSON.parse(JSON.stringify(p));q.id=uid();q.name=p.name+' のコピー';delete q.builtin;presets.splice(i+1,0,q);await presetsSave();presetRender()}
+async function presetOverwrite(i){const p=presets[i];if(!await ask('現在の設定で上書き','「'+esc(p.name)+'」の内容をいまの設定とマウント状態で置き換えます。','上書き',true))return;const q=captureState(p.name);q.id=p.id;presets[i]=q;await presetsSave();presetRender();msg('「'+p.name+'」を上書きしました')}
+async function presetDel(i){const p=presets[i];if(!await ask('削除','「'+esc(p.name)+'」を削除します。','削除',true))return;presets.splice(i,1);await presetsSave();presetRender()}
+async function presetApplyAsk(i){const p=presets[i];if(!await ask('プリセットを適用','「'+esc(p.name)+'」を適用します（'+esc(presetSummary(p))+'）。<br>CPU 設定、ドライブ構成、スロットの ROM、マウントをこのプリセットの内容に置き換え、終わったら再起動を確認します。','適用',true))return;presetApply(p)}
+// Apply: settings, then the cartridges, the internal drives and the virtual drive rows with their images. The Z80 is stopped
+// meanwhile (a mount while the running system has no external disk ROM would be dropped again), then resumed or restarted.
+async function presetApply(p){
+ const skipped=[],ok=r=>String(r).trim().startsWith('ok');waitDlg('プリセットを適用中',esc(p.name)+' を適用しています…');
+ try{
+  await api('stop');
+  for(const [k,v] of Object.entries(p.cpu||{})){if(v===undefined||v===null)continue;const r=await api('set '+k+' '+v);if(!ok(r))skipped.push(k+': '+r.trim())}
+  if(p.pcmvol!==undefined&&p.pcmvol!==null){const r=await api('set pcmvol '+p.pcmvol);if(!ok(r))skipped.push('PCM 音量: '+r.trim())}
+  await api('save');
+  for(const c of (cartst.pending||[]))await post('/api/eject?target='+c.slot);
+  for(const c of (p.carts||[])){const r=await post('/api/mount?path='+enc(await dsysResolve(c.path))+'&target='+c.cell+(c.type?'&type='+c.type:''));if(!ok(r))skipped.push('スロット '+c.cell+' '+base(c.path)+': '+r)}
+  for(let i=0;i<(p.int||[]).length&&i<2;i++){const d='AB'[i],m=p.int[i].mode||'none',cmd=m==='physical2'?'physical 2':m==='physical'?'physical 1':m;const r=(await api('fd '+d+' '+cmd)).trim();if(!ok(r)){skipped.push('内蔵ドライブ '+d+': '+r);continue}
+   if(m==='virtual'&&p.int[i].path){const r2=await post('/api/mount?path='+enc(p.int[i].path)+'&target='+d);if(!ok(r2))skipped.push('ドライブ '+d+' '+base(p.int[i].path)+': '+r2)}}
+  // Virtual drive rows: the RP never deletes the last row (Nextor needs one drive), so delete down to row 1, then either reuse
+  // that row as the preset's first row (same kind) or add the first row behind it and delete it (the rows compact), then add the rest.
+  // Deleting all rows first left the old row 1 in place and put the preset's rows behind it (A-C instead of A-B, 2026-11-10).
+  await refreshState();const rows=p.rows||[];for(let i=rowUnits().length;i>=2;i--){const r=await post('/api/vd?op=del&arg='+i);if(!ok(r))skipped.push('仮想ドライブ '+i+' の削除: '+r)}
+  await refreshState();let keep=rowUnits()[0];
+  if(keep&&rows.length){if(keep.kind!==rows[0].kind){const a=await post('/api/vd?op=add&arg='+rows[0].kind);if(!ok(a))skipped.push('仮想 '+rows[0].kind.toUpperCase()+' の追加: '+a);else{const r=await post('/api/vd?op=del&arg=1');if(!ok(r))skipped.push('仮想ドライブ 1 の削除: '+r)}}
+   else if(keep.shelf>=0&&!rows[0].path)await post('/api/eject?target=V1')}
+  for(const r of rows.slice(keep?1:0)){const a=await post('/api/vd?op=add&arg='+r.kind);if(!ok(a))skipped.push('仮想 '+r.kind.toUpperCase()+' の追加: '+a)}
+  await refreshState();for(let i=0;i<rows.length;i++){if(!rows[i].path||i>=rowUnits().length)continue;const r=await post('/api/mount?path='+enc(rows[i].path)+'&target=V'+(i+1));if(!ok(r))skipped.push('V'+(i+1)+' '+base(rows[i].path)+': '+r)}
+ }catch(e){skipped.push('エラー: '+e)}finally{pickClose()}
+ await refreshState();tick();
+ const txt='「'+esc(p.name)+'」を適用しました。'+(skipped.length?'<br><br>反映できなかった項目:<br>'+skipped.map(esc).join('<br>'):'')+'<br><br>変更は再起動後に反映されます。いま再起動しますか？';
+ if(await ask('プリセットを適用しました',txt,'再起動する',true))rebootGo();else{api('run');msg('再起動せずに続けます（変更は次の再起動から）')}
+}
 function nameDlg(){$('#namein').value=self&&self.name||'';show('namemodal');setTimeout(()=>$('#namein').focus(),50)}
 async function nameSave(){const v=$('#namein').value.trim();if(new TextEncoder().encode(v).length>31){msg('ホスト名が長すぎます(31 バイトまで)');return}
  try{const j=await(await fetch('/api/config?name='+encodeURIComponent(v),{cache:'no-store'})).json();if(j.ok){hide('namemodal');msg('ホスト名を「'+(j.name||'vz80')+'」にしました');tick()}else msg('設定に失敗しました')}catch(e){msg('設定に失敗しました: '+e)}}
 function locDlg(){show('locmodal')}
 async function locGo(){hide('locmodal');await api('locate 10000');msg('LED を 10 秒間白く点滅させます')}
 function rebootDlg(){show('rebootmodal');setTimeout(()=>$('#rebootmodal button.warn').focus(),50)}
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&$('#rebootmodal').style.display==='flex'){e.preventDefault();rebootGo()}});
-async function promote(){if(!confirm('テスト起動中の版を確定します。よろしいですか？'))return;msg('昇格しています...');const r=await(await fetch('/api/promote',{method:'POST'})).text();msg(r.trim());tick()}
+// Enter runs a dialog's action: the rightmost button of the footer (キャンセル + 実行, or 閉じる alone) in rebootmodal /
+// locmodal / askmodal. Not while a field or a button has the focus (they handle Enter themselves), not during IME
+// composition, not in the enlarged screen (Enter is an MSX key), not in list dialogs (pickmodal: one button per row).
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||scrBigOn)return;const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName))return;
+ for(const id of ['rebootmodal','locmodal','askmodal'])if($('#'+id).style.display==='flex'){const bs=$('#'+id).querySelectorAll('.pickbox > div:last-child > button');const b=bs[bs.length-1];if(b&&!b.disabled){e.preventDefault();b.click()}return}});
+async function promote(){if(!confirm('テスト起動中の版を確定します。よろしいですか？'))return;msg('確定しています...');const r=(await(await fetch('/api/promote',{method:'POST'})).text()).trim();let m;const again='電源を切らずに、もう一度「この版に確定」を試してください。';   // slot A is half written after a verify error
+ // The server's replies stay in English for the command-line tools; the page words them (see h_promote, slot_promote).
+ if(/^ok/.test(r))m='この版に確定しました。';else if(/timeout/.test(r))m='VZ80が応答しませんでした。';
+ else if(/bad image length/.test(r))m='確定に失敗しました（イメージの長さが異常です）。「元に戻す」で元の版に戻してください。';
+ else if(/verify first sector/.test(r))m='確定に失敗しました（書込みの照合エラー: 先頭セクタ）。'+again;
+ else if((m=/verify at (\w+)/.exec(r)))m='確定に失敗しました（書込みの照合エラー: '+m[1]+'）。'+again;else m=r;
+ msg(m);tick()}
 async function rollback(){if(!confirm('テスト起動をやめて元の版に戻します。MSX はリセットされます。'))return;await fetch('/api/rollback',{method:'POST'}).catch(()=>{});msg('元の版に戻しています...');gotFull=false;setTimeout(()=>location.reload(),15000)}
-async function rebootGo(){hide('rebootmodal');api('reboot').catch(()=>{});msg('再起動しています...');gotFull=false}
+async function rebootGo(){hide('rebootmodal');$('#rsfloat').style.display='none';api('reboot').catch(()=>{});msg('再起動しています...');gotFull=false}
 // ---- screen (VDP renderer from the VRAM shadow) ----
-const VRAM=new Uint8Array(131072); let regs=new Uint8Array(64), pal=new Uint16Array(16), gotFull=false, scrTimer=null, fpsMs=500, busy=false;
-const cv=$('#scr'), ctx=cv.getContext('2d'); let img=null;
+const VRAM=new Uint8Array(131072); let regs=new Uint8Array(64), rlog=[], pal=new Uint16Array(16), gotFull=false, scrTimer=null, fpsMs=500, busy=false;
+const cv=$('#scr'), ctx=cv.getContext('2d'); let img=null; let scrBigOn=false;   // enlarged screen (#scrmodal) open: render() sizes the canvas with scrFit()
 function setFps(ms){fpsMs=ms;seg('segfps',ms);if(scrTimer){clearTimeout(scrTimer);scrTimer=null}if(ms)screen()}
 async function fetchVram(full){
- const r=await fetch('/api/vram'+(full?'?full=1':''),{cache:'no-store'}); if(!r.ok) throw new Error('vram '+r.status);
+ const r=await fetch('/api/vram'+(full?'?full=1':''),{cache:'no-store',timeout:POLL_MS}); if(!r.ok) throw new Error('vram '+r.status);
  const b=new Uint8Array(await r.arrayBuffer()); if(b.length<98) throw new Error('short');
- regs=b.subarray(0,64); for(let i=0;i<16;i++)pal[i]=b[64+2*i]|(b[65+2*i]<<8);
+ regs=b.slice(0,64); for(let i=0;i<16;i++)pal[i]=b[64+2*i]|(b[65+2*i]<<8);
  const cnt=b[96]|(b[97]<<8); let o=98;
  for(let i=0;i<cnt;i++){const blk=b[o]|(b[o+1]<<8);o+=2;VRAM.set(b.subarray(o,o+512),blk*512);o+=512}
+ rlog=[]; if(b[o]===0x46&&o+34+3*b[o+1]<=b.length){regs.set(b.subarray(o+2,o+34),0);for(let i=0,q=o+34;i<b[o+1];i++,q+=3)rlog.push([b[q],b[q+1],b[q+2]])}   // R#0-31 at the start of the last frame + the register writes during it (RP 1.1.0 on; an older one: the current registers only)
  return cnt;
 }
 function rgb(p){return [((p>>4)&7)*255/7|0,((p>>8)&7)*255/7|0,(p&7)*255/7|0]}
+function vmode(R){const M1=(R[1]>>4)&1, M2=(R[1]>>3)&1, M3=(R[0]>>1)&1, M4=(R[0]>>2)&1, M5=(R[0]>>3)&1; return M1&&M4?'T2':M1?'T1':M2?'MC':M5&&M4&&M3?'G7':M5&&M3?'G6':M5?'G5':M4&&M3?'G4':M4?'G3':M3?'G2':'G1'}
 function render(){
- const R=regs, M1=(R[1]>>4)&1, M2=(R[1]>>3)&1, M3=(R[0]>>1)&1, M4=(R[0]>>2)&1, M5=(R[0]>>3)&1, blank=!(R[1]&0x40);
- const lines=(R[9]&0x80)?212:192, mode=M1&&M4?'T2':M1?'T1':M2?'MC':M5&&M4&&M3?'G7':M5&&M3?'G6':M5?'G5':M4&&M3?'G4':M4?'G3':M3?'G2':'G1';
+ // regs: the registers at the start of the frame; rlog: [line, register, value] writes during it (screen splits, e.g. a status
+ // row from another page). The frame is drawn as runs of lines [y0, y1) with one set of registers each. The canvas size and
+ // the mode shown come from the run that covers the most lines.
+ const segs=[]; {let cur=regs.slice(),y0=0; for(const e of rlog){const l=e[0]; if(l>y0){segs.push([y0,l,cur]);cur=cur.slice();y0=l} cur[e[1]]=e[2]} segs.push([y0,256,cur])}
+ let G=segs[0],gl=0; for(const s of segs){const n=Math.min(s[1],192)-s[0]; if(n>gl){gl=n;G=s}}
+ const R=G[2], lines=(R[9]&0x80)?212:192, mode=vmode(R);
  let W=256,H=lines; if(mode==='T1')W=240; if(mode==='T2')W=480; if(mode==='G5'||mode==='G6')W=512;
  const CW=W>=480?640:320, CH=240, bx=(CW-W)>>1, by=(CH-H)>>1;   // border like a TV: 320x240 (or 640 wide in 512-dot modes)
  if(cv.width!==CW||cv.height!==CH){cv.width=CW;cv.height=CH}
  if(!img||img.width!==W||img.height!==H)img=ctx.createImageData(W,H);
- const scale=CW>=640?1:2; cv.style.width='100%'; cv.style.maxWidth=(CW*scale)+'px'; cv.style.aspectRatio='4 / 3'; cv.style.height='auto';   // integer scale on a wide screen, shrinks to fit a phone
+ if(scrBigOn)scrFit();else{const scale=CW>=640?1:2; cv.style.width='100%'; cv.style.maxWidth=(CW*scale)+'px'; cv.style.aspectRatio='4 / 3'; cv.style.height='auto'}   // integer scale on a wide screen, shrinks to fit a phone
  $('#savepng2').style.display=CW>=640?'':'none';   // 512-dot modes: pixels are half as wide as tall, offer a height-doubled download
  const d=img.data;
  const P=[];for(let i=0;i<16;i++)P.push(rgb(pal[i]));
- const bg=R[7]&15, fg=R[7]>>4; const vs=R[23]; // vertical scroll
- const put=(x,y,c)=>{const o=(y*W+x)*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255};
- const bc=mode==='G7'?[((R[7]>>2)&7)*255/7|0,(R[7]>>5)*255/7|0,(R[7]&3)*255/3|0]:P[bg];
- ctx.fillStyle=blank?'#000':'rgb('+bc.join(',')+')'; ctx.fillRect(0,0,CW,CH);
+ const put=(x,y,c)=>{if(x>=W)return;const o=(y*W+x)*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255};
+ const border=R=>vmode(R)==='G7'?[((R[7]>>2)&7)*255/7|0,(R[7]>>5)*255/7|0,(R[7]&3)*255/3|0]:P[R[7]&15];
+ const vis=segs.filter(s=>s[0]<H), blank=vis.every(s=>!(s[2][1]&0x40));
+ ctx.fillStyle=blank?'#000':'rgb('+border(R).join(',')+')'; ctx.fillRect(0,0,CW,CH);
  if(blank){return mode+' (表示OFF)'}
+ for(const s of vis){const y0=s[0],y1=Math.min(s[1],H),R=s[2];
+  if(R[1]&0x40)drawRun(R,y0,y1,W,P,put);else{const bc=border(R);for(let y=y0;y<y1;y++)for(let x=0;x<W;x++)put(x,y,bc)}}   // display off for a few lines: border colour
+ ctx.putImageData(img,bx,by); return mode+' '+W+'×'+H+(vis.length>1?' · 分割 '+(vis.length-1):'');
+}
+function drawRun(R,y0,y1,W,P,put){
+ const mode=vmode(R), lines=(R[9]&0x80)?212:192, bg=R[7]&15, fg=R[7]>>4, vs=R[23]; // vs: vertical scroll
  if(mode==='T1'||mode==='T2'){
   const cols=mode==='T1'?40:80, nt=mode==='T1'?(R[2]&0x7F)<<10:(R[2]&0x7C)<<10, pg=(R[4]&0x3F)<<11, rows=mode==='T2'&&lines===212?26:24;
   const fc=P[fg],bgc=P[bg];
-  for(let y=0;y<H;y++){const row=((y+vs)&255)>>3, yy=(y+vs)&7; for(let x=0;x<W;x++){const col=(x/6)|0; const ch=VRAM[nt+row*cols+col]; const pat=VRAM[pg+ch*8+yy]; put(x,y,(pat>>(7-(x%6)))&1?fc:bgc)}}
+  for(let y=y0;y<y1;y++){const row=((y+vs)&255)>>3, yy=(y+vs)&7; for(let x=0;x<W;x++){const col=(x/6)|0; const ch=VRAM[nt+row*cols+col]; const pat=VRAM[pg+ch*8+yy]; put(x,y,(pat>>(7-(x%6)))&1?fc:bgc)}}
  }else if(mode==='G1'||mode==='G2'||mode==='G3'||mode==='MC'){
   const nt=(R[2]&0x7F)<<10, ct=mode==='G2'||mode==='G3'?((R[10]&7)<<14)|((R[3]&0x80)<<6):((R[10]&7)<<14)|(R[3]<<6), pg=mode==='G2'||mode==='G3'?(R[4]&0x3C)<<11:(R[4]&0x3F)<<11;
-  for(let y=0;y<H;y++){const sy=(y+vs)&255,row=sy>>3,yy=sy&7; for(let x=0;x<256;x++){const col=x>>3;const ch=VRAM[nt+row*32+col];let c;
+  for(let y=y0;y<y1;y++){const sy=(y+vs)&255,row=sy>>3,yy=sy&7; for(let x=0;x<256;x++){const col=x>>3;const ch=VRAM[nt+row*32+col];let c;
    if(mode==='MC'){const b=VRAM[pg+ch*8+((row&3)<<1)+(yy>>2)];c=P[(x&4)?b&15:b>>4]}
    else{const blk=mode==='G1'?0:(row>>3)*2048;const pat=VRAM[pg+blk+ch*8+yy];const cb=mode==='G1'?VRAM[ct+(ch>>3)]:VRAM[ct+blk+ch*8+yy];c=P[(pat>>(7-(x&7)))&1?cb>>4:cb&15]}
    put(x,y,c)}}
-  sprites(mode==='G3'?2:1,P,put,H);
+  sprites(R,mode==='G3'?2:1,P,put,y0,y1);
  }else if(mode==='G4'||mode==='G5'){
   const base=(R[2]&0x60)<<10; const bpl=mode==='G4'?128:128;
-  for(let y=0;y<H;y++){const sy=(y+vs)&255;const l=base+sy*bpl;for(let x=0;x<W;x++){const b=VRAM[l+(mode==='G4'?x>>1:x>>2)];let c; if(mode==='G4')c=P[(x&1)?b&15:b>>4]; else c=P[(b>>(6-2*(x&3)))&3]; put(x,y,c)}}
-  sprites(2,P,put,H,mode==='G5');
+  for(let y=y0;y<y1;y++){const sy=(y+vs)&255;const l=base+sy*bpl;for(let x=0;x<W;x++){const b=VRAM[l+(mode==='G4'?x>>1:x>>2)];let c; if(mode==='G4')c=P[(x&1)?b&15:b>>4]; else c=P[(b>>(6-2*(x&3)))&3]; put(x,y,c)}}
+  sprites(R,2,P,put,y0,y1,mode==='G5');
  }else if(mode==='G6'||mode==='G7'){
   const base=(R[2]&0x20)<<11;
-  for(let y=0;y<H;y++){const sy=(y+vs)&255;const l=base+sy*256;for(let x=0;x<W;x++){const b=VRAM[l+(mode==='G6'?x>>1:x)];let c; if(mode==='G6')c=P[(x&1)?b&15:b>>4]; else c=[((b>>2)&7)*255/7|0,(b>>5)*255/7|0,(b&3)*255/3|0]; put(x,y,c)}}
-  sprites(2,P,put,H,mode==='G6');
+  for(let y=y0;y<y1;y++){const sy=(y+vs)&255;const l=base+sy*256;for(let x=0;x<W;x++){const b=VRAM[l+(mode==='G6'?x>>1:x)];let c; if(mode==='G6')c=P[(x&1)?b&15:b>>4]; else c=[((b>>2)&7)*255/7|0,(b>>5)*255/7|0,(b&3)*255/3|0]; put(x,y,c)}}
+  sprites(R,2,P,put,y0,y1,mode==='G6');
  }
- ctx.putImageData(img,bx,by); return mode+' '+W+'×'+H;
 }
-function sprites(smode,P,put,H,wide){
+function sprites(R,smode,P,put,y0,y1,wide){
  // Sprites in priority order (0 first). Mode 2 colour byte: bit 7 EC (shift left 32), bit 6 CC: the
  // sprite's colour is ORed onto the sprite pixel already there (the "two sprites, three colours" trick,
  // e.g. the Dragon Quest II shield); without CC a lower-numbered sprite keeps the pixel.
- const R=regs; if(R[8]&2)return; const size=(R[1]&2)?16:8, mag=(R[1]&1)?2:1;
+ if(R[8]&2)return; const size=(R[1]&2)?16:8, mag=(R[1]&1)?2:1;
  const at=smode===1?(((R[11]&3)<<15)|(R[5]<<7)):(((R[11]&3)<<15)|((R[5]&0xFC)<<7)), pg=(R[6]&0x3F)<<11, ct=at-0x200;
- const sx=wide?2:1, cov=new Uint8Array(256*H);
+ const sx=wide?2:1, cov=new Uint8Array(256*256);
  for(let n=0;n<32;n++){const a=at+n*4;let y=VRAM[a],x=VRAM[a+1],pn=VRAM[a+2];if(y===208&&smode===1)break;if(y===216&&smode===2)break;
   let col=VRAM[a+3]; if(smode===1&&(col&0x80))x-=32; if(size===16)pn&=0xFC;
   y=(y+1)&255;
   for(let ly=0;ly<size;ly++){let cc=col&15,ec=false,orr=false; if(smode===2){const c2=VRAM[ct+n*16+ly];cc=c2&15;ec=!!(c2&0x80);orr=!!(c2&0x40)} if(!cc)continue;
    for(let lx=0;lx<size;lx++){const bit=VRAM[pg+pn*8+ly+(lx>>3)*16]>>(7-(lx&7))&1;if(!bit)continue;
-    for(let my=0;my<mag;my++)for(let mx=0;mx<mag;mx++){const py=y+ly*mag+my,px=x+lx*mag+mx-(ec?32:0);if(py<0||py>=H||px<0||px>=256)continue;const p=py*256+px;
+    for(let my=0;my<mag;my++)for(let mx=0;mx<mag;mx++){const py=y+ly*mag+my,px=x+lx*mag+mx-(ec?32:0);if(py<y0||py>=y1||px<0||px>=256)continue;const p=py*256+px;
      if(orr)cov[p]|=cc;else if(!cov[p])cov[p]=cc;else continue;
      for(let k=0;k<sx;k++)put(px*sx+k,py,P[cov[p]])}}}}
 }
 async function screen(){
  if(busy){scrTimer=fpsMs?setTimeout(screen,fpsMs):null;return} busy=true;
- try{const n=await fetchVram(!gotFull);gotFull=true;const info=render();$('#scrinfo').textContent=info+(n?' · '+n+' blocks':'')}catch(e){$('#scrinfo').textContent='取得失敗: '+e.message}
- busy=false; scrTimer=fpsMs?setTimeout(screen,fpsMs):null;
+ let more=false;
+ try{const n=await fetchVram(!gotFull);gotFull=true;more=n>=32;const info=render();$('#scrinfo').textContent=info+(n?' · '+n+' blocks':'')}catch(e){$('#scrinfo').textContent='取得失敗: '+e.message}
+ busy=false; scrTimer=fpsMs?setTimeout(screen,more?0:fpsMs):null;   // a full reply (32 blocks on the UART link, 128 on SPI): the rest is waiting
 }
 function fullFrame(){gotFull=false;if(!scrTimer)screen()}
 function savePng(ys){const a=document.createElement('a');const d=new Date(),p=n=>String(n).padStart(2,'0');a.download='vz80-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'.png';
  let src=cv;if(ys>1){src=document.createElement('canvas');src.width=cv.width;src.height=cv.height*ys;const c2=src.getContext('2d');c2.imageSmoothingEnabled=false;c2.drawImage(cv,0,0,src.width,src.height)}   // nearest-neighbour stretch: no blur
  a.href=src.toDataURL('image/png');a.click()}
 async function snapshot(){msg('CPU を一時停止して VRAM を取り込みます...');await api('stop');const r=await api('snapshot');await api('run');gotFull=false;msg(r.trim());if(!scrTimer)screen()}
+// ---- enlarged screen: the canvas moves into #scrmodal, the browser's keydown/keyup go to the MSX key matrix (`key dRB`/`uRB`) ----
+// MSX JIS matrix by KeyboardEvent.code. Row 6: SHIFT CTRL GRAPH CAPS CODE F1 F2 F3, row 7: F4 F5 ESC TAB STOP BS SELECT RETURN, row 8: SPACE HOME INS DEL LEFT UP DOWN RIGHT, 9-10: numpad.
+const KEYMAP=(()=>{const m={};const row=(r,codes)=>codes.forEach((c,i)=>{if(c)m[c]=[r,i]});
+ row(0,['Digit0','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7']);row(1,['Digit8','Digit9','Minus','Equal','IntlYen','BracketLeft','BracketRight','Semicolon']);
+ row(2,['Quote','Backslash','Comma','Period','Slash','IntlRo','KeyA','KeyB']);row(3,['KeyC','KeyD','KeyE','KeyF','KeyG','KeyH','KeyI','KeyJ']);
+ row(4,['KeyK','KeyL','KeyM','KeyN','KeyO','KeyP','KeyQ','KeyR']);row(5,['KeyS','KeyT','KeyU','KeyV','KeyW','KeyX','KeyY','KeyZ']);
+ row(6,['ShiftLeft','ControlLeft','AltLeft','CapsLock','AltRight','F1','F2','F3']);m.ShiftRight=[6,0];m.ControlRight=[6,1];
+ row(7,['F4','F5','Escape','Tab','F8','Backspace','End','Enter']);m.Pause=[7,4];m.NumpadEnter=[7,7];
+ row(8,['Space','Home','Insert','Delete','ArrowLeft','ArrowUp','ArrowDown','ArrowRight']);
+ row(9,['NumpadMultiply','NumpadAdd','NumpadDivide','Numpad0','Numpad1','Numpad2','Numpad3','Numpad4']);row(10,['Numpad5','Numpad6','Numpad7','Numpad8','Numpad9','NumpadSubtract','NumpadComma','NumpadDecimal']);return m})();
+let scrHome=null, scrFpsSaved=null; const keyHeld=new Set(); let keyOps=[], keyFlush=null;
+// Enlarged mode runs its own frame rate (default 15 fps; 30 fps is fine on a still screen, a changing one self-throttles because the next fetch
+// starts when the previous one is done). Measured 2026-11-11 at speed Max: 38 fps of small deltas cost the Z80 ~1 %, a saturated link ~7 %.
+let bigFps=66; try{const v=+localStorage.getItem('vz80.bigfps');if([33,66,200,500].includes(v))bigFps=v}catch(e){}
+function setBigFps(ms){bigFps=ms;try{localStorage.setItem('vz80.bigfps',ms)}catch(e){}seg('segbigfps',ms);if(scrBigOn)setFps(ms)}
+function scrFit(){const hd=$('#scrbighdr'),w=Math.min(innerWidth*0.96,1200), h=innerHeight-(hd?hd.offsetHeight:40)-40; cv.style.maxWidth='none'; cv.style.width=Math.max(160,Math.min(w,h*4/3))+'px'; cv.style.height='auto'; cv.style.aspectRatio='4 / 3'}   // always 4:3 like the card: in 512-dot modes the canvas is 640x240 with half-width pixels
+function keySend(){keyFlush=null;const ops=keyOps.join(' ');keyOps=[];if(ops)api('key '+ops).then(r=>{if(!r.startsWith('ok'))msg(r.trim())}).catch(()=>{})}
+function keyOp(e,down){if(!scrBigOn)return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;const k=KEYMAP[e.code];if(!k)return;e.preventDefault();if(down&&e.repeat)return;
+ if(down===keyHeld.has(e.code))return;
+ // modifiers the browser never reported as their own keydown (e.g. Ctrl before Ctrl+Space on a Mac): take them from the flags
+ if(down)[['ControlLeft',e.ctrlKey],['ShiftLeft',e.shiftKey],['AltLeft',e.altKey]].forEach(([c,on])=>{const m=KEYMAP[c];if(on&&m&&!keyHeld.has(c)&&e.code!==c&&e.code!==c.replace('Left','Right')){keyHeld.add(c);keyOps.push('d'+m[0].toString(16)+m[1])}});
+ if(down)keyHeld.add(e.code);else keyHeld.delete(e.code);keyOps.push((down?'d':'u')+k[0].toString(16)+k[1]);
+ if(!down)[['ControlLeft',e.ctrlKey],['ShiftLeft',e.shiftKey],['AltLeft',e.altKey]].forEach(([c,on])=>{const m=KEYMAP[c];if(!on&&m&&keyHeld.has(c)){keyHeld.delete(c);keyOps.push('u'+m[0].toString(16)+m[1])}});
+ if(!keyFlush)keyFlush=setTimeout(keySend,0)}
+function keyClear(){if(!keyHeld.size&&!keyOps.length)return;keyHeld.clear();keyOps=[];if(keyFlush){clearTimeout(keyFlush);keyFlush=null}api('key clear').catch(()=>{})}
+function scrBig(){if(scrBigOn)return;scrBigOn=true;scrHome={parent:cv.parentNode,next:cv.nextSibling};$('#scrbigbox').appendChild(cv);$('#scrbigname').textContent=document.title;$('#scrmodal').style.display='flex';scrFit();
+ scrFpsSaved=fpsMs;seg('segbigfps',bigFps);setFps(bigFps)}   // the card's rate comes back on close
+function scrSmall(){if(!scrBigOn)return;scrBigOn=false;keyClear();$('#scrmodal').style.display='none';scrHome.parent.insertBefore(cv,scrHome.next);scrHome=null;if(scrFpsSaved!==null){setFps(scrFpsSaved);scrFpsSaved=null}render()}
+document.addEventListener('keydown',e=>keyOp(e,true));document.addEventListener('keyup',e=>keyOp(e,false));
+window.addEventListener('blur',keyClear);document.addEventListener('visibilitychange',()=>{if(document.hidden)keyClear()});window.addEventListener('resize',()=>{if(scrBigOn)scrFit()});
+$('#scrmodal').addEventListener('click',e=>{if(e.target===$('#scrmodal'))scrSmall()});
 async function sendKeys(){const t=$('#scrkey').value;if(!t)return;$('#scrkey').value='';const r=await api('keys '+t+($('#scrent').checked?'\\n':''));if(!r.startsWith('ok'))msg(r)}
 $('#scrkey').addEventListener('keydown',e=>{if(e.key==='Enter')sendKeys()});
 async function sendCmd(){const c=$('#cmdline').value;if(!c)return;$('#cmdline').value='';cmd(c)}
@@ -784,13 +1158,21 @@ function fwPick(){const f=$('#fwfile').files[0];if(!f){fwSel='';$('#fwapply').di
 const log=(t,c)=>{const d=$('#proglog');d.innerHTML+=(c?'<span class="'+c+'">'+esc(t)+'</span>':esc(t))+'\n';d.scrollTop=1e9};
 const bar=p=>$('#progfill').style.width=p+'%';
 function fwApply(){const f=$('#fwfile').files[0];if(!f)return;$('#fwapply').disabled=true;$('#progx').disabled=true;$('#proglog').innerHTML='';bar(0);show('progmodal');
- log('パッケージを送信しています ('+f.size.toLocaleString('en-US')+' bytes)。RP2350 → ESP32 の順に書き込みます。');
+ log('パッケージを送信しています ('+f.size.toLocaleString('en-US')+' bytes)。');
  const x=new XMLHttpRequest();x.open('POST','/api/fw');x.timeout=600000;
  x.upload.onprogress=e=>{if(e.lengthComputable)bar(e.loaded*90/e.total|0)};
- x.onload=()=>{const t=x.responseText.trim();if(x.status===200&&t.startsWith('ok')){bar(95);log(t,'ok');log('ESP32 が再起動します。復帰を待っています...');waitBack()}else{log('失敗: '+t,'err');$('#progx').disabled=false}};
+ x.onload=()=>{const t=x.responseText.trim();if(x.status===200&&t.startsWith('ok')){bar(95);log('インストールが完了しました。','ok');log('VZ80が再起動します。復帰を待っています...');waitBack()}else{log('失敗: '+t,'err');$('#progx').disabled=false}};
  x.onerror=()=>{log('送信に失敗しました','err');$('#progx').disabled=false}; x.ontimeout=x.onerror;
  x.send(f)}
-function waitBack(){let n=0;const t=setInterval(async()=>{n++;try{const j=await(await fetch('/api/status',{cache:'no-store'})).json();clearInterval(t);bar(100);log('復帰しました: '+j.version+' — テスト起動中。20 秒間問題なく動けば自動で確定します','ok');$('#progx').disabled=false;setTimeout(()=>location.reload(),1500)}catch(e){if(n>40){clearInterval(t);log('復帰を確認できませんでした。ページを再読み込みしてください','err');$('#progx').disabled=false}}},3000)}
+// Wait for the ESP32 to come back after an update, then close the dialog by reloading. These polls bypass the request
+// queue and carry their own timeout: a request sent while the ESP32 is rebooting never completes, and without a timeout
+// it blocked the queue for good, so the dialog stayed at "復帰を待っています" (2026-12-09). "Back" = an answer whose
+// uptime is shorter than the time waited (an answer from the old image just before it restarts does not count).
+async function waitBack(){const t0=Date.now();
+ for(let n=0;n<60;n++){await new Promise(r=>setTimeout(r,2000));const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),2500);
+  try{const j=await(await rawFetch('/api/status',{cache:'no-store',signal:ac.signal})).json();
+   if(j.uptime*1000<Date.now()-t0+5000){bar(100);log('復帰しました: '+j.version+' — テスト起動中。20 秒間問題なく動けば自動で確定します','ok');$('#progx').disabled=false;setTimeout(()=>location.reload(),1500);return}}catch(e){}finally{clearTimeout(tm)}}
+ log('復帰を確認できませんでした。ページを再読み込みしてください','err');$('#progx').disabled=false}
 // ---- 近くの機器 ----
 let nearInfo={};
 function nearRow(p){const j=(nearInfo[p.ip]||{}).j;const cls=['vhd68','vfd68','vmpu68','vz80'].includes(p.device)?p.device:'x';const ver=(/^\d+\.\d+/.test(p.version)?'v':'fw ')+p.version;

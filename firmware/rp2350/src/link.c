@@ -7,7 +7,9 @@
 // few tens of microseconds between frames. `window` tells the ESP32 how much receive room the RP has.
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include "link.h"
+#include "crash.h"
 #include "settings.h"
 #include "led.h"
 #include "hardware/watchdog.h"
@@ -44,6 +46,7 @@ static int dma_rx = -1, dma_tx = -1;                // UART DMA channels
 static uint32_t cur_baud = 115200;
 static char line[256]; static unsigned n;
 static char pending[256]; static bool have_pending;
+static int fe_state; static void fe_pump(void); static bool fe_line(const char *l);   // async card fetch (below)
 static int mode = LINK_UART; static bool dl_active; static volatile bool cs_seen; static int detected;
 static uint32_t spi_since_ms, esp_reset_ms; static bool committed;   // SPI trial: pins switched on a CS edge, the board is 2.0 only once a valid frame arrived
 
@@ -57,6 +60,7 @@ static uint16_t crc_tab[256];
 // ---- background pieces ----
 #define MAX_PIECES 264
 static link_piece_t pieces[MAX_PIECES]; static unsigned piece_n, piece_i; static uint32_t piece_off; static bool sending, end_deferred;
+static uint32_t tx_piece_ms, tx_stalls;   // UART: when the current DMA piece started; pieces given up (see link_pump)
 
 static void crc_init(void) {
     for (unsigned i = 0; i < 256; i++) { uint16_t c = (uint16_t)(i << 8); for (int k = 0; k < 8; k++) c = (c & 0x8000) ? (uint16_t)((c << 1) ^ 0x1021) : (uint16_t)(c << 1); crc_tab[i] = c; }
@@ -89,12 +93,18 @@ static void __not_in_flash_func(spi_arm)(void) {
     uint32_t rfree = RX_RING - 1 - (rx_wr_sw - rx_rd); h->window = rfree > 65535 ? 65535 : (uint16_t)rfree;
     led_rgb((uint8_t *)h->led); h->flags = rx_synced ? 0 : F_RESET; h->ack = st.rx_seq; h->pad = 0;
     h->pcrc = crc16(spi_txbuf + SPI_HDR, len); h->hcrc = crc16(spi_txbuf, SPI_HDR - 2);
-    uint32_t tlen = SPI_HDR + ((len + 3) & ~3u);
+    // Arm the whole buffer, not just our own payload: the master clocks max(its length, ours) bytes, and with
+    // autopull an empty TX FIFO stalls the state machine, which then stops sampling MOSI too (every frame
+    // carrying ESP data failed its payload CRC on the first 2.0 board, 2026-11-07). The CS interrupt aborts
+    // whatever is left.
+    uint32_t tlen = sizeof spi_txbuf;
     dma_channel_set_read_addr(dma_stx, spi_txbuf, false); dma_channel_set_trans_count(dma_stx, tlen, true);
     dma_channel_set_write_addr(dma_srx, spi_rxbuf, false); dma_channel_set_trans_count(dma_srx, SPI_HDR + SPI_MAX, true);
     pio_sm_set_enabled(spio, (uint)ssm, true);
 }
+static volatile uint32_t dbg_got, dbg_pay_got, dbg_pay_len; static uint8_t dbg_hdr[20]; static int dbg_rc = 99; static uint dbg_base = 99;   // last bad frame (bring-up diagnostics, shown by `link`)
 static void __not_in_flash_func(spi_frame_end)(void) {
+    crash_mark(100);
     uint32_t got = SPI_HDR + SPI_MAX - dma_channel_hw_addr(dma_srx)->transfer_count;
     dma_channel_abort(dma_srx); dma_channel_abort(dma_stx);
     pio_sm_set_enabled(spio, (uint)ssm, false);
@@ -103,13 +113,13 @@ static void __not_in_flash_func(spi_frame_end)(void) {
     pio_sm_exec(spio, (uint)ssm, pio_encode_jmp(soff));
     st.frames++;
     spi_hdr_t *m = (spi_hdr_t *)spi_rxbuf;
-    if (got < SPI_HDR || m->magic != SPI_MAGIC || crc16(spi_rxbuf, SPI_HDR - 2) != m->hcrc) st.bad_hdr++;
+    if (got < SPI_HDR || m->magic != SPI_MAGIC || crc16(spi_rxbuf, SPI_HDR - 2) != m->hcrc) { st.bad_hdr++; dbg_got = got; memcpy(dbg_hdr, spi_rxbuf, sizeof dbg_hdr); }
     else {
         st.last_ok_ms = to_ms_since_boot(get_absolute_time());
         if (!rx_synced || (m->flags & F_RESET)) { rx_synced = true; st.rx_seq = (uint8_t)(m->seq - 1); }   // adopt the peer's numbering
         if (tx_inflight && m->ack == st.tx_seq) { tx_rd += tx_inflight; st.tx_bytes += tx_inflight; tx_inflight = 0; st.tx_seq++; }
         if (m->len) {
-            if (m->len > SPI_MAX || got < SPI_HDR + m->len || crc16(spi_rxbuf + SPI_HDR, m->len) != m->pcrc) st.bad_pay++;
+            if (m->len > SPI_MAX || got < SPI_HDR + m->len || crc16(spi_rxbuf + SPI_HDR, m->len) != m->pcrc) { st.bad_pay++; dbg_pay_got = got; dbg_pay_len = m->len; }
             else if (m->seq == (uint8_t)(st.rx_seq + 1)) {
                 uint32_t rfree = RX_RING - 1 - (rx_wr_sw - rx_rd);
                 if (m->len > rfree) st.rx_drop++;
@@ -117,10 +127,13 @@ static void __not_in_flash_func(spi_frame_end)(void) {
             }   // m->seq == rx_seq: a repeat of what we already took; anything else: out of step, the ack tells the peer
         }
     }
-    spi_arm();
+    crash_mark(101); spi_arm(); crash_mark(102);
 }
+static volatile uint32_t dbg_cs_irqs, dbg_cs_falls;
 static void __not_in_flash_func(cs_irq)(uint gpio, uint32_t events) {
+    dbg_cs_irqs++;
     if (gpio != PIN_LINK_CS) return;
+    if (events & GPIO_IRQ_EDGE_FALL) dbg_cs_falls++;
     if (mode == LINK_SPI) { if (events & GPIO_IRQ_EDGE_RISE) spi_frame_end(); }
     else if ((events & GPIO_IRQ_EDGE_FALL) && !dl_active) cs_seen = true;
 }
@@ -169,17 +182,24 @@ void link_set_mode(int m) {
         sm_config_set_out_shift(&c, false, true, 8);
         sm_config_set_in_shift(&c, false, true, 8);
         sm_config_set_clkdiv(&c, 1.0f);
-        pio_sm_init(spio, (uint)ssm, soff, &c);
+        int rc = pio_sm_init(spio, (uint)ssm, soff, &c);
+        dbg_rc = rc; dbg_base = pio_get_gpio_base(spio);
         rx_rd = rx_wr_sw = 0; tx_rd = tx_wr = 0; tx_inflight = 0; rx_synced = false; n = 0; have_pending = false;
         st.tx_seq = 1; st.rx_seq = 0; st.resync++;
         mode = LINK_SPI;
         spi_arm();
     } else {
         if (mode == LINK_UART) return;
-        pio_sm_set_enabled(spio, (uint)ssm, false); dma_channel_abort(dma_srx); dma_channel_abort(dma_stx);
+        // Stop the state machine and drain its FIFOs before aborting the DMA channels: an abort of a channel that
+        // is waiting on a PIO DREQ never completed and the console hung in `link uart` (watchdog, mark 11,
+        // 2026-11-07). With the FIFOs cleared no DREQ is pending and the abort returns at once.
+        pio_sm_set_enabled(spio, (uint)ssm, false); pio_sm_clear_fifos(spio, (uint)ssm);
+        hw_clear_bits(&dma_hw->ch[dma_srx].ctrl_trig, DMA_CH0_CTRL_TRIG_EN_BITS); hw_clear_bits(&dma_hw->ch[dma_stx].ctrl_trig, DMA_CH0_CTRL_TRIG_EN_BITS);
+        dma_channel_abort(dma_srx); dma_channel_abort(dma_stx);
+        hw_set_bits(&dma_hw->ch[dma_srx].ctrl_trig, DMA_CH0_CTRL_TRIG_EN_BITS); hw_set_bits(&dma_hw->ch[dma_stx].ctrl_trig, DMA_CH0_CTRL_TRIG_EN_BITS);
         gpio_set_function(PIN_UART_RX, GPIO_FUNC_UART); gpio_set_function(PIN_UART_TX, GPIO_FUNC_UART_AUX);
         gpio_init(PIN_LINK_CS); gpio_set_dir(PIN_LINK_CS, GPIO_IN); gpio_pull_up(PIN_LINK_CS);   // ESP IO9 (strap, its pull-up is weak)
-        gpio_init(PIN_LINK_MISO); gpio_put(PIN_LINK_MISO, 1); gpio_set_dir(PIN_LINK_MISO, GPIO_OUT);   // "2.0 here" for the ESP32's board probe
+        gpio_init(PIN_LINK_MISO); gpio_put(PIN_LINK_MISO, settings.board != 1); gpio_set_dir(PIN_LINK_MISO, GPIO_OUT);   // "2.0 here" for the ESP32's board probe (`board 1` hides it: UART link on a 2.0 board)
         rx_rd = 0; n = 0; have_pending = false; rx_dma_start();
         mode = LINK_UART; cs_seen = false;
     }
@@ -218,10 +238,14 @@ void link_init(void) {
     uart_set_fifo_enabled(LUART, true);
     hw_set_bits(&uart_get_hw(LUART)->dmacr, UART_UARTDMACR_RXDMAE_BITS | UART_UARTDMACR_TXDMAE_BITS);
     rx_dma_start();
-    gpio_init(PIN_LINK_MISO); gpio_put(PIN_LINK_MISO, 1); gpio_set_dir(PIN_LINK_MISO, GPIO_OUT);
+    gpio_init(PIN_LINK_MISO); gpio_put(PIN_LINK_MISO, settings.board != 1); gpio_set_dir(PIN_LINK_MISO, GPIO_OUT);
     gpio_set_irq_enabled_with_callback(PIN_LINK_CS, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL, true, cs_irq);
     gpio_pull_up(PIN_LINK_CS);                                           // the ESP32's own pull-up is weak and gone while it is held in reset
-    if (board_kind() == 2) { committed = true; link_set_mode(LINK_SPI); spi_since_ms = to_ms_since_boot(get_absolute_time()) | 1; }
+    // A known 2.0 board still boots on the UART: in SPI mode GPIO46 is the PIO's MISO and no longer says
+    // "2.0 here", so an ESP32 that boots at the same time (MSX power-on) probed a low pin, chose the UART and
+    // never tried SPI again (2026-11-07). On the UART the pin is high; the ESP32 starts SPI, its CS edges move
+    // us over within milliseconds.
+    if (board_kind() == 2) { committed = true; detected = 2; }
 }
 
 static uint32_t last_rx_ms;
@@ -237,10 +261,12 @@ static char *poll_line(void) {
 }
 
 char *link_poll(void) {
+    fe_pump();
+    if (fe_state == 2) return NULL;                 // a fetched body is coming in: no line parsing until it is complete
     if (sending) return NULL;                       // commands wait until the binary reply is out
     if (have_pending) { have_pending = false; strcpy(line, pending); return line; }
     char *l = poll_line();
-    if (l && l[0] == '!') return NULL;
+    if (l && l[0] == '!') { fe_line(l); fe_pump(); return NULL; }
     return l;
 }
 
@@ -270,7 +296,7 @@ static void end_now(void) { printf("\x1e\n"); stdio_set_driver_enabled(&link_dri
 void link_end(void) { if (sending) end_deferred = true; else end_now(); }
 
 bool link_request(const char *req, char *reply, size_t rn, unsigned timeout_ms) {
-    if (sending) return false;
+    if (sending || fe_state == 1 || fe_state == 2) return false;
     raw_puts("?"); raw_puts(req); raw_puts("\n");
     absolute_time_t end = make_timeout_time_ms(timeout_ms);
     while (!time_reached(end)) {
@@ -280,6 +306,59 @@ bool link_request(const char *req, char *reply, size_t rn, unsigned timeout_ms) 
         if (!have_pending) { strcpy(pending, l); have_pending = true; }
     }
     return false;
+}
+
+// Part of a card file through the ESP32: "?rd OFF LEN PATH" -> "!rd N US" + N bytes (US: the card read on the ESP32,
+// microseconds). Asynchronous: link_fetch_begin() sends the request; the header line and the body are taken by
+// fe_pump()/fe_line() from link_poll() (console loop) or link_fetch_poll(). One request at a time; console-loop
+// context only (hdcache.c fills lines with it in the background, and fetches a missing granule synchronously).
+// fe_state: 0 idle, 1 header awaited, 2 body, 3 done, 4 error (declared above)
+static uint8_t *fe_dst; static uint32_t fe_len, fe_left, fe_got, fe_us; static absolute_time_t fe_deadline;
+static void fe_pump(void) {
+    if (fe_state == 2) { while (fe_left && rx_avail()) { fe_dst[fe_got++] = rx_get(); fe_left--; } if (!fe_left) fe_state = 3; }
+    if ((fe_state == 1 || fe_state == 2) && time_reached(fe_deadline)) fe_state = 4;
+}
+static bool fe_line(const char *l) {   // a '!' line while the header is awaited
+    if (fe_state != 1) return false;
+    if (strncmp(l, "!rd ", 4)) { fe_state = 4; return true; }            // "!err ..."
+    char *e; unsigned long nn = strtoul(l + 4, &e, 10), us = strtoul(e, NULL, 10);
+    if (nn > fe_len) { fe_state = 4; return true; }
+    fe_us = (uint32_t)us; fe_left = (uint32_t)nn; fe_got = 0; fe_state = fe_left ? 2 : 3;
+    return true;
+}
+bool link_fetch_begin(const char *path, uint32_t off, uint32_t len, uint8_t *dst, unsigned timeout_ms) {
+    if (sending || fe_state == 1 || fe_state == 2 || len == 0 || len > 4096) return false;
+    fe_dst = dst; fe_len = len; fe_got = 0; fe_left = 0; fe_state = 1; fe_deadline = make_timeout_time_ms(timeout_ms);
+    char hdr[48]; snprintf(hdr, sizeof hdr, "?rd %lu %lu ", (unsigned long)off, (unsigned long)len);
+    raw_puts(hdr); raw_puts(path); raw_puts("\n");
+    return true;
+}
+int link_fetch_poll(uint32_t *esp_us) {
+    fe_pump();
+    if (fe_state == 1) {
+        char *l = poll_line();
+        if (l) { if (l[0] == '!') fe_line(l); else if (!have_pending) { strcpy(pending, l); have_pending = true; } }
+        fe_pump();
+    }
+    if (fe_state == 3) { fe_state = 0; if (esp_us) *esp_us = fe_us; return (int)fe_got; }
+    if (fe_state == 4) { fe_state = 0; return -1; }
+    return 0;
+}
+// Any other request answered in the "?rd" form ("!rd N US" + N bytes, N <= cap; sdapi.c: "?ls", "?mount"), blocking. -1 on error.
+int link_query(const char *req, uint8_t *dst, uint32_t cap, unsigned timeout_ms) {
+    absolute_time_t end = make_timeout_time_ms(timeout_ms);
+    while (sending && !time_reached(end)) { link_pump(); watchdog_update(); }
+    if (sending || fe_state == 1 || fe_state == 2 || cap == 0 || cap > 4096) return -1;
+    fe_dst = dst; fe_len = cap; fe_got = 0; fe_left = 0; fe_state = 1; fe_deadline = make_timeout_time_ms(timeout_ms);
+    raw_puts("?"); raw_puts(req); raw_puts("\n");
+    for (;;) { int r = link_fetch_poll(NULL); if (r) return r; watchdog_update(); }
+}
+bool link_fetch_busy(void) { return fe_state == 1 || fe_state == 2; }
+int link_fetch(const char *path, uint32_t off, uint32_t len, uint8_t *dst, unsigned timeout_ms, uint32_t *esp_us) {
+    absolute_time_t end = make_timeout_time_ms(timeout_ms);
+    while (sending && !time_reached(end)) { link_pump(); watchdog_update(); }   // a binary reply of ours is going out: the ESP32 reads raw bytes until it is complete
+    if (!link_fetch_begin(path, off, len, dst, timeout_ms)) return -1;
+    for (;;) { int r = link_fetch_poll(esp_us); if (r) return r; watchdog_update(); }
 }
 
 void link_set_baud(uint32_t baud) { if (mode != LINK_UART) return; uart_tx_wait_blocking(LUART); sleep_ms(2); uart_set_baudrate(LUART, baud); cur_baud = baud; }
@@ -307,25 +386,51 @@ void link_pump(void) {
         if (end_deferred) { end_deferred = false; end_now(); }
         return;
     }
-    if (dma_channel_is_busy(dma_tx)) return;
+    if (dma_channel_is_busy(dma_tx)) {
+        // Last resort: a transfer that does not move for 2 s is dropped so that `sending` cannot stay set for good
+        // (the ESP32 times out on the short body and drains). Not expected now that the DMA reads SRAM only.
+        if (to_ms_since_boot(get_absolute_time()) - tx_piece_ms < 2000) return;
+        dma_channel_abort(dma_tx); tx_stalls++; piece_i = piece_n; piece_off = 0;
+        sending = false; if (end_deferred) { end_deferred = false; end_now(); }
+        return;
+    }
     if (piece_i >= piece_n) {
         uart_tx_wait_blocking(LUART);
         sending = false;
         if (end_deferred) { end_deferred = false; end_now(); }
         return;
     }
+    // The DMA reads SRAM only: a piece in PSRAM (the VRAM shadow) goes through tx_ring (idle on the UART; the SPI
+    // path uses it as its ring). Read directly through the XIP window, the DMA wedged whenever the QMI left XIP
+    // (flash writes, far-flash reads for the disk images) and the link looked dead (board 1.0, 2026-11-13).
+    const link_piece_t *pc = &pieces[piece_i];
+    uint32_t left = pc->len - piece_off, k = left < TX_RING ? left : TX_RING;
+    memcpy(tx_ring, (const uint8_t *)pc->p + piece_off, k);
+    piece_off += k; if (piece_off >= pc->len) { piece_i++; piece_off = 0; }
     dma_channel_config c = dma_channel_get_default_config(dma_tx);
     channel_config_set_transfer_data_size(&c, DMA_SIZE_8);
     channel_config_set_read_increment(&c, true);
     channel_config_set_write_increment(&c, false);
     channel_config_set_dreq(&c, uart_get_dreq(LUART, true));
-    dma_channel_configure(dma_tx, &c, &uart_get_hw(LUART)->dr, pieces[piece_i].p, pieces[piece_i].len, true);
-    piece_i++;
+    dma_channel_configure(dma_tx, &c, &uart_get_hw(LUART)->dr, tx_ring, k, true);
+    tx_piece_ms = to_ms_since_boot(get_absolute_time());
 }
+bool link_wait_idle(unsigned timeout_ms) {
+    absolute_time_t end = make_timeout_time_ms(timeout_ms);
+    while (sending && !time_reached(end)) { link_pump(); watchdog_update(); }
+    return !sending;
+}
+void link_flash_guard(void) { if (mode == LINK_UART && sending) link_wait_idle(1500); }   // before exiting XIP: let a UART DMA from PSRAM finish
+
 
 int link_rx_getc(void) { return rx_avail() ? rx_get() : -1; }
 // Diagnostics: UART receive status (sticky error flags) and ring fill, or the SPI frame counters.
 void link_stat_print(void) {
+    printf("spi trials: frames=%lu bad_hdr=%lu resync=%lu; last bad frame: got=%lu bytes:", (unsigned long)st.frames, (unsigned long)st.bad_hdr, (unsigned long)st.resync, (unsigned long)dbg_got);
+    for (unsigned i = 0; i < sizeof dbg_hdr; i++) printf(" %02x", dbg_hdr[i]); printf("\n");
+    printf("last bad payload: got=%lu len=%lu\n", (unsigned long)dbg_pay_got, (unsigned long)dbg_pay_len);
+    printf("cs: irqs=%lu falls=%lu seen=%d dl_active=%d esp_reset_ms=%lu now=%lu committed=%d detected=%d gpio44=%d irq_en=%08lx\n", (unsigned long)dbg_cs_irqs, (unsigned long)dbg_cs_falls, cs_seen, dl_active, (unsigned long)esp_reset_ms, (unsigned long)to_ms_since_boot(get_absolute_time()), committed, detected, gpio_get(PIN_LINK_CS), (unsigned long)io_bank0_hw->proc0_irq_ctrl.inte[PIN_LINK_CS / 8]);
+    if (spi_claimed) printf("pio: init rc=%d base=%u off=%u pc=%u enabled=%u pinctrl=%08lx execctrl=%08lx rxlevel=%u dma_rx_count=%lu\n", dbg_rc, dbg_base, soff, pio_sm_get_pc(spio, (uint)ssm), (unsigned)((spio->ctrl >> ssm) & 1), (unsigned long)spio->sm[ssm].pinctrl, (unsigned long)spio->sm[ssm].execctrl, (unsigned)pio_sm_get_rx_fifo_level(spio, (uint)ssm), (unsigned long)dma_channel_hw_addr(dma_srx)->transfer_count);
     if (mode == LINK_SPI) {
         printf("spi frames=%lu bad_hdr=%lu bad_pay=%lu drop=%lu resync=%lu tx=%lu rx=%lu ok_ago=%lu ms seq tx=%u rx=%u inflight=%lu ring tx=%lu rx=%lu\n",
                (unsigned long)st.frames, (unsigned long)st.bad_hdr, (unsigned long)st.bad_pay, (unsigned long)st.rx_drop, (unsigned long)st.resync, (unsigned long)st.tx_bytes, (unsigned long)st.rx_bytes,
@@ -333,6 +438,7 @@ void link_stat_print(void) {
         return;
     }
     uint32_t rsr = uart_get_hw(LUART)->rsr, wr = rx_wr(), avail = (wr - (rx_rd & (RX_RING - 1))) & (RX_RING - 1);
+    printf("uart tx sending=%d pieces=%u/%u stalls=%lu\n", sending ? 1 : 0, piece_i, piece_n, (unsigned long)tx_stalls);
     printf("uart rsr=%02lx (OE=%lu BE=%lu PE=%lu FE=%lu) ring wr=%lu rd=%lu avail=%lu baud=%lu\n", (unsigned long)rsr, (rsr >> 3) & 1, (rsr >> 2) & 1, (rsr >> 1) & 1, rsr & 1, (unsigned long)wr, (unsigned long)(rx_rd & (RX_RING - 1)), (unsigned long)avail, (unsigned long)cur_baud);
     uart_get_hw(LUART)->rsr = 0xF;   // clear
 }

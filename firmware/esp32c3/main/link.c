@@ -11,8 +11,12 @@
 // 1.0 IO1 is unconnected and reads low through the pull-down.
 #include <string.h>
 #include <stdio.h>
+#include <unistd.h>
+#include <fcntl.h>
 #include "link.h"
 #include "wifi.h"
+#include "sd.h"
+#include "web.h"
 #include "led.h"
 #include "driver/uart.h"
 #include "driver/gpio.h"
@@ -31,7 +35,7 @@
 #define LINK_UART UART_NUM_0
 #define RS 0x1e
 #define FAST_BAUD 3000000
-#define LINK_SPI_HZ 10000000       // bring-up value; the RP2350's PIO slave keeps up to ~20 MHz at 150 MHz sys clock
+#define LINK_SPI_HZ 10000000       // boot value. /api/linkhz changes it at run time (volatile) for the 20 MHz experiment; see spi_set_hz()
 #define PIN_MISO_RP 1
 #define PIN_MISO_SD 7
 #define PIN_SCK_RP 21
@@ -61,10 +65,19 @@ static volatile bool rx_reset_req;   // drop the partial line after a transport 
 // ---- transport ----
 static volatile int mode = LINK_MODE_UART; static bool uart_up;
 static StreamBufferHandle_t spi_rx_sb, spi_tx_sb;
-static spi_device_handle_t spi_dev;
-static uint8_t m_seq = 1, m_rxseq; static bool m_synced; static uint8_t m_pend[SPI_MAX + 4] __attribute__((aligned(4))); static size_t m_pend_len; static uint16_t s_window = SPI_MAX;
+static spi_device_handle_t spi_dev; static uint32_t spi_hz = LINK_SPI_HZ, spi_hz_want = LINK_SPI_HZ; static int spi_delay_ns = 25, spi_delay_want = 25;
+static uint8_t m_seq = 1, m_rxseq; static bool m_synced; static uint16_t s_window = SPI_MAX;
+// ESP -> RP payloads: a queue of two. q[0] carries seq m_seq, q[1] seq m_seq + 1. The RP acks a payload in the
+// header of the NEXT frame, and our header for that frame is built before we see the ack, so the old
+// stop-and-wait resent every payload once (512 B per 2 frames). Now q[1] goes out optimistically while
+// q[0]'s ack is in flight (512 B per frame); if the ack does not come, q[0] is resent and q[1] after it
+// (the RP ignores an out-of-step seq and keeps acking the last one it took). RP side unchanged (2026-11-09).
+static uint8_t m_q[2][SPI_MAX + 4] __attribute__((aligned(4))); static size_t m_qlen[2]; static int m_qn;
+static int m_q0_sent;   // 0: q[0] never sent; 1: sent, its ack is due in the next header; 2: a header passed without it -> resend
+static bool m_q1_sent;  // q[1] went out in the last frame (its fate depends on q[0]'s ack)
 static uint8_t s_rx[SPI_MAX + 4] __attribute__((aligned(4)));
-static link_spi_stats_t sst; static uint8_t last_led[3] = {255, 255, 255};
+static link_spi_stats_t sst; static uint8_t last_led[3] = {255, 255, 255}; static uint32_t spi_since_ms, spi_backoff_until;
+volatile bool link_bus_hog;   // set while the SD card is being written in bulk (upload): the SPI link backs off
 static uint16_t crc_tab[256];
 static void crc_init(void) { for (unsigned i = 0; i < 256; i++) { uint16_t c = (uint16_t)(i << 8); for (int k = 0; k < 8; k++) c = (c & 0x8000) ? (uint16_t)((c << 1) ^ 0x1021) : (uint16_t)(c << 1); crc_tab[i] = c; } }
 static uint16_t crc16(const uint8_t *p, size_t n) { uint16_t c = 0xFFFF; while (n--) c = (uint16_t)((c << 8) ^ crc_tab[(c >> 8) ^ *p++]); return c; }
@@ -72,36 +85,76 @@ static inline uint32_t now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1
 
 static void uart_start(void) {
     if (uart_up) return;
-    uart_config_t cfg = { .baud_rate = 115200, .data_bits = UART_DATA_8_BITS, .parity = UART_PARITY_DISABLE,
+    // keep the speed we last agreed with the RP: after an SPI episode the RP is still at that speed (a reboot
+    // on either side is caught by the normal 115200/FAST ping dance)
+    uart_config_t cfg = { .baud_rate = (int)cur_baud, .data_bits = UART_DATA_8_BITS, .parity = UART_PARITY_DISABLE,
                           .stop_bits = UART_STOP_BITS_1, .flow_ctrl = UART_HW_FLOWCTRL_DISABLE, .source_clk = UART_SCLK_DEFAULT };
-    uart_driver_install(LINK_UART, 16384, 4096, 0, NULL, 0);
+    // 16 KB receive buffer for the 3 Mbaud uploads; after an SPI episode (board 2.0) the heap may not have
+    // that much left, so fall back to smaller buffers rather than run without a driver (rx_task would then
+    // spin on "uart driver error" every 6 ms, seen 2026-11-07).
+    esp_err_t e = uart_driver_install(LINK_UART, 16384, 4096, 0, NULL, 0);
+    if (e != ESP_OK) { ESP_LOGW(TAG, "uart driver (16K): %s, heap %u: retrying with 4K", esp_err_to_name(e), (unsigned)esp_get_free_heap_size()); e = uart_driver_install(LINK_UART, 4096, 2048, 0, NULL, 0); }
+    if (e != ESP_OK) { ESP_LOGE(TAG, "uart driver: %s", esp_err_to_name(e)); return; }
     uart_param_config(LINK_UART, &cfg);
+    // 3 Mbaud fills the 128-byte hardware FIFO in 427 us; with the default threshold (120) the interrupt has 27 us
+    // to run before bytes are lost (14-30 bytes missing from a 66 KB VRAM transfer on board 1.0, 2026-11-13).
+    uart_set_rx_full_threshold(LINK_UART, 16);
     uart_set_pin(LINK_UART, PIN_SCK_RP, PIN_MOSI_RP, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);   // TX=GPIO21 -> RP GPIO41, RX=GPIO20 <- RP GPIO42
-    cur_baud = 115200; uart_up = true;
+    uart_up = true;
     gpio_set_direction(PIN_MISO_RP, GPIO_MODE_INPUT); gpio_set_pull_mode(PIN_MISO_RP, GPIO_PULLDOWN_ONLY);   // board probe (see link_board_probe)
 }
-static void uart_stop(void) { if (!uart_up) return; uart_wait_tx_done(LINK_UART, pdMS_TO_TICKS(100)); uart_driver_delete(LINK_UART); uart_up = false; }
+// Only rx_task may delete the UART driver: it is the task blocked inside uart_read_bytes(), and deleting the
+// driver underneath it faults on the freed driver object (core dump on the first 2.0 board, 2026-11-07:
+// link_rx, uart_check_buf_full <- uart_read_bytes <- xport_read, right after spi_start()). spi_start() asks
+// and waits; rx_task wakes within its 50 ms read timeout and does the delete itself.
+static volatile bool uart_stop_req;
+static void uart_stop(void) {
+    if (!uart_up) return;
+    uart_stop_req = true;
+    for (int i = 0; i < 60 && uart_up; i++) vTaskDelay(pdMS_TO_TICKS(10));
+    if (uart_up) { ESP_LOGW(TAG, "uart_stop: rx_task did not release the driver"); uart_stop_req = false; uart_driver_delete(LINK_UART); uart_up = false; }
+}
 bool link_board_probe(void) { return mode == LINK_MODE_UART && gpio_get_level(PIN_MISO_RP) == 1; }
 
 static void spi_task(void *arg);
+static bool spi_add_dev(void) {
+    // input_delay_ns decides where the ESP32-C3 samples MISO (spi_hal_cal_timing / spi_hal_iram.c): when
+    // (1 + input_delay_ns) * 80 MHz rounds to d APB cycles and 4 * d <= 80 MHz / clock, the sample is taken
+    // half a SPI clock late (din mode 2: falling edge in mode 0), otherwise on the rising edge. With 25 ns
+    // that is the falling edge at 10 MHz and the rising edge at 20 MHz; 0 ns keeps the falling edge at both.
+    spi_device_interface_config_t d = { .clock_speed_hz = (int)spi_hz, .mode = 0, .spics_io_num = PIN_CS_RP, .queue_size = 2, .input_delay_ns = spi_delay_ns };
+    esp_err_t e = spi_bus_add_device(SPI2_HOST, &d, &spi_dev);
+    if (e != ESP_OK) { ESP_LOGE(TAG, "spi device: %s", esp_err_to_name(e)); spi_dev = NULL; return false; }
+    return true;
+}
+// Link clock experiment (2026-11-09): the device is re-created between two exchanges (spi_task only), never stored.
+static void spi_set_hz(void) {
+    if ((spi_hz_want == spi_hz && spi_delay_want == spi_delay_ns) || !spi_dev) return;
+    spi_bus_remove_device(spi_dev); spi_dev = NULL; spi_hz = spi_hz_want; spi_delay_ns = spi_delay_want;
+    if (!spi_add_dev()) { spi_hz = spi_hz_want = LINK_SPI_HZ; spi_delay_ns = spi_delay_want = 25; spi_add_dev(); }
+    ESP_LOGW(TAG, "SPI link clock %lu Hz, input delay %d ns", (unsigned long)spi_hz, spi_delay_ns);
+}
+bool link_set_spi_hz(uint32_t hz, int delay_ns) { if (hz < 1000000 || hz > 40000000 || delay_ns < 0 || delay_ns > 100) return false; spi_hz_want = hz; spi_delay_want = delay_ns; return true; }
+int link_spi_delay_ns(void) { return spi_delay_ns; }
 static void miso_select(int gpio) { esp_rom_gpio_connect_in_signal(gpio, FSPIQ_IN_IDX, false); }
 static bool spi_start(void) {
     // buffers and the poll task exist only once a 2.0 board is seen: the ESP32's heap is tight (~30 KB free on 1.0)
     if (!spi_rx_sb) { spi_rx_sb = xStreamBufferCreate(4096, 1); spi_tx_sb = xStreamBufferCreate(4096, 1); if (!spi_rx_sb || !spi_tx_sb) { ESP_LOGE(TAG, "no memory for the SPI link"); return false; } }
-    if (!spi_dev) {
-        spi_device_interface_config_t d = { .clock_speed_hz = LINK_SPI_HZ, .mode = 0, .spics_io_num = PIN_CS_RP, .queue_size = 2, .input_delay_ns = 25 };
-        esp_err_t e = spi_bus_add_device(SPI2_HOST, &d, &spi_dev);
-        if (e != ESP_OK) { ESP_LOGE(TAG, "spi device: %s", esp_err_to_name(e)); spi_dev = NULL; return false; }
-    }
+    ESP_LOGI(TAG, "spi_start (heap %u)", (unsigned)esp_get_free_heap_size());
+    if (!spi_dev && !spi_add_dev()) return false;
     uart_stop();
     // mirror the bus clock / MOSI onto the RP's pins (the SD card keeps IO5 / IO6); MISO is chosen per transaction
+    // IO21/IO20 sit on the U0TXD/U0RXD IO_MUX functions (direct routing) while the UART is up: a GPIO matrix
+    // signal only reaches the pad once the IO_MUX is back on the GPIO function. Without this the pads stayed
+    // at the UART idle level and the RP saw CS toggle with a dead clock (first 2.0 board, 2026-11-07).
+    esp_rom_gpio_pad_select_gpio(PIN_SCK_RP); esp_rom_gpio_pad_select_gpio(PIN_MOSI_RP);
     gpio_set_direction(PIN_SCK_RP, GPIO_MODE_OUTPUT);  esp_rom_gpio_connect_out_signal(PIN_SCK_RP, FSPICLK_OUT_IDX, false, false);
     gpio_set_direction(PIN_MOSI_RP, GPIO_MODE_OUTPUT); esp_rom_gpio_connect_out_signal(PIN_MOSI_RP, FSPID_OUT_IDX, false, false);
     gpio_set_direction(PIN_MISO_RP, GPIO_MODE_INPUT); gpio_set_pull_mode(PIN_MISO_RP, GPIO_FLOATING);
-    m_seq = 1; m_rxseq = 0; m_synced = false; m_pend_len = 0; s_window = SPI_MAX;
+    m_seq = 1; m_rxseq = 0; m_synced = false; m_qn = 0; m_q0_sent = 0; m_q1_sent = false; s_window = SPI_MAX;
     xStreamBufferReset(spi_rx_sb); xStreamBufferReset(spi_tx_sb);
     sst.resync++; rx_reset_req = true;
-    mode = LINK_MODE_SPI;
+    mode = LINK_MODE_SPI; spi_since_ms = now_ms();
     if (!led_ready()) led_init();                                   // the RMT driver lives on the heap: only for a 2.0 board
     static bool task_started; if (!task_started) { task_started = true; xTaskCreate(spi_task, "link_spi", 3072, NULL, 9, NULL); }
     ESP_LOGI(TAG, "SPI link");
@@ -119,31 +172,47 @@ const link_spi_stats_t *link_spi_stats(void) { return &sst; }
 
 // One SPI exchange: header phase (CS kept low), then the payload phase.
 static void spi_exchange(void) {
-    if (!m_pend_len) {
+    // The ack for a payload arrives in the header of the frame AFTER the one that carried it, and our header for
+    // that frame is built before the exchange: q0_due says "q[0] went out last frame, this header decides".
+    bool q0_due = m_qn && m_q0_sent == 1;
+    int tx = -1;                                        // this frame's payload: index into m_q, or -1 for none
+    if (m_qn == 0) {
         size_t lim = s_window < SPI_MAX ? s_window : SPI_MAX;
-        if (lim) { m_pend_len = xStreamBufferReceive(spi_tx_sb, m_pend, lim, 0); }
+        if (lim && (m_qlen[0] = xStreamBufferReceive(spi_tx_sb, m_q[0], lim, 0)) > 0) { m_qn = 1; tx = 0; m_q0_sent = 1; }
+    } else if (m_q0_sent != 1) { tx = 0; m_q0_sent = 1; }                     // resend after a missing ack (or never sent)
+    else if (!m_q1_sent) {                                                      // q[0] in flight: send q[1] optimistically
+        if (m_qn == 1) { size_t room = s_window > m_qlen[0] ? s_window - m_qlen[0] : 0, lim = room < SPI_MAX ? room : SPI_MAX;
+                         if (lim && (m_qlen[1] = xStreamBufferReceive(spi_tx_sb, m_q[1], lim, 0)) > 0) m_qn = 2; }
+        if (m_qn == 2) { tx = 1; m_q1_sent = true; }
     }
-    spi_hdr_t h = { .magic = SPI_MAGIC, .seq = m_seq, .len = (uint16_t)m_pend_len, .window = 0, .flags = m_synced ? 0 : F_RESET, .ack = m_rxseq };
+    const uint8_t *pay = tx >= 0 ? m_q[tx] : m_q[0]; size_t plen = tx >= 0 ? m_qlen[tx] : 0;
+    spi_hdr_t h = { .magic = SPI_MAGIC, .seq = (uint8_t)(m_seq + (tx > 0 ? 1 : 0)), .len = (uint16_t)plen, .window = 0, .flags = m_synced ? 0 : F_RESET, .ack = m_rxseq };
     memset(h.led, 0, 3); h.pad = 0;
-    h.pcrc = crc16(m_pend, m_pend_len); h.hcrc = crc16((const uint8_t *)&h, SPI_HDR - 2);
+    h.pcrc = crc16(pay, plen); h.hcrc = crc16((const uint8_t *)&h, SPI_HDR - 2);
     spi_hdr_t sh; memset(&sh, 0, sizeof sh);
     spi_device_acquire_bus(spi_dev, portMAX_DELAY);
     miso_select(PIN_MISO_RP);
     spi_transaction_t t1 = { .flags = SPI_TRANS_CS_KEEP_ACTIVE, .length = SPI_HDR * 8, .tx_buffer = &h, .rx_buffer = &sh };
     esp_err_t e1 = spi_device_polling_transmit(spi_dev, &t1);
     bool ok = e1 == ESP_OK && sh.magic == SPI_MAGIC && crc16((const uint8_t *)&sh, SPI_HDR - 2) == sh.hcrc;
-    size_t L = m_pend_len;
+    size_t L = plen;
     if (ok && sh.len <= SPI_MAX && sh.len > L) L = sh.len;
     L = (L + 3) & ~3u; if (L < 4) L = 4;
-    spi_transaction_t t2 = { .length = L * 8, .tx_buffer = m_pend, .rx_buffer = s_rx };
+    spi_transaction_t t2 = { .length = L * 8, .tx_buffer = pay, .rx_buffer = s_rx };
     esp_err_t e2 = spi_device_polling_transmit(spi_dev, &t2);
     miso_select(PIN_MISO_SD);
     spi_device_release_bus(spi_dev);
     sst.frames++;
-    if (!ok || e2 != ESP_OK) { sst.bad_hdr++; return; }
+    if (!ok || e2 != ESP_OK) { sst.bad_hdr++; if (q0_due) { m_q0_sent = 2; m_q1_sent = false; } return; }   // unreadable header: assume q[0] was not taken (a repeat is harmless)
     sst.last_ok_ms = now_ms(); s_window = sh.window;
     if (!m_synced || (sh.flags & F_RESET)) { m_synced = true; m_rxseq = (uint8_t)(sh.seq - 1); }
-    if (m_pend_len && sh.ack == m_seq) { sst.tx_bytes += m_pend_len; m_pend_len = 0; m_seq++; }
+    if (q0_due) {
+        if (sh.ack == m_seq) {                               // q[0] taken: q[1] (if any) moves up; if it went out this frame its ack is due next
+            sst.tx_bytes += m_qlen[0]; m_seq++; m_qn--;
+            if (m_qn) { memcpy(m_q[0], m_q[1], m_qlen[1]); m_qlen[0] = m_qlen[1]; m_q0_sent = tx == 1 ? 1 : 0; } else m_q0_sent = 0;
+        } else { m_q0_sent = 2; }                            // not taken: resend q[0]; a q[1] sent this frame was ignored by the RP
+        m_q1_sent = false;
+    }
     if (sh.len) {
         if (sh.len > SPI_MAX || crc16(s_rx, sh.len) != sh.pcrc) sst.bad_pay++;
         else if (sh.seq == (uint8_t)(m_rxseq + 1)) {
@@ -151,19 +220,29 @@ static void spi_exchange(void) {
         }
     }
     if (memcmp(sh.led, last_led, 3)) { memcpy(last_led, sh.led, 3); led_set(sh.led[0], sh.led[1], sh.led[2]); }
-    sst.busy = sh.len || m_pend_len || xStreamBufferBytesAvailable(spi_tx_sb) > 0;
+    sst.busy = sh.len || m_qn || xStreamBufferBytesAvailable(spi_tx_sb) > 0;
 }
 static void spi_task(void *arg) {
     for (;;) {
         if (mode != LINK_MODE_SPI) { vTaskDelay(pdMS_TO_TICKS(100)); continue; }
+        spi_set_hz();
         spi_exchange();
-        if (sst.busy) esp_rom_delay_us(60);       // the RP re-arms its DMA in the CS interrupt: leave it that much
-        else vTaskDelay(1);
+        // The RP re-arms its DMA in the CS interrupt: leave it 60 us between frames. But this task outranks the
+        // HTTP server, so a busy link (the Web UI polling the screen) must not spin for ever: yield every few
+        // frames, or an SD upload crawled at 10 KB/s and the connection dropped (2026-11-07).
+        static unsigned busy_run, idle_run;
+        if (sst.busy) { idle_run = 0; if (++busy_run < 8) { esp_rom_delay_us(60); continue; } busy_run = 0; vTaskDelay(1); continue; }
+        busy_run = 0; if (idle_run < 1000) idle_run++;
+        // Idle link: poll less often. Every exchange takes the shared SPI bus away from the SD card, and an upload
+        // to the card crawled while we polled at 1 kHz. 1 ms for the first 50 ms after traffic, then 5 ms; 20 ms
+        // while the card is being written (files.c says so).
+        vTaskDelay(pdMS_TO_TICKS(link_bus_hog ? 20 : (idle_run > 50 ? 5 : 1)));
     }
 }
 
 static int xport_read(uint8_t *buf, size_t cap, int timeout_ms) {
     if (mode == LINK_MODE_SPI) return (int)xStreamBufferReceive(spi_rx_sb, buf, cap, pdMS_TO_TICKS(timeout_ms));
+    if (uart_stop_req) { uart_stop_req = false; uart_wait_tx_done(LINK_UART, pdMS_TO_TICKS(100)); uart_driver_delete(LINK_UART); uart_up = false; return 0; }
     if (!uart_up) { vTaskDelay(pdMS_TO_TICKS(timeout_ms)); return 0; }
     int len = uart_read_bytes(LINK_UART, buf, 1, pdMS_TO_TICKS(timeout_ms));
     if (len == 1) { int more = uart_read_bytes(LINK_UART, buf + 1, cap - 1, 0); if (more > 0) len += more; }
@@ -176,17 +255,67 @@ static void xport_write(const void *data, size_t len) {
 static void send_line(const char *s) { xport_write(s, strlen(s)); xport_write("\n", 1); }
 
 static void handle_request(char *req) {
-    char out[240];
+    static char out[320];
     if (!strcmp(req, "status")) { wifi_status(out, sizeof out); }
     else if (!strncmp(req, "wifi", 4)) {
-        char *s = strtok(req + 4, " "), *p = strtok(NULL, " ");
+        // "wifi\tSSID\tPASS" (both may contain spaces) or the old "wifi SSID PASS"; bare "wifi" clears
+        char *s, *p;
+        if (req[4] == '\t') { s = req + 5; p = strchr(s, '\t'); if (p) *p++ = 0; }
+        else { s = strtok(req + 4, " "); p = s ? strtok(NULL, "") : NULL; }
+        if (s && !*s) s = NULL;
         wifi_set_credentials(s, p);
-        snprintf(out, sizeof out, "ok %s, restarting esp", s ? "stored" : "cleared");
+        // the card's vz80.cfg overrides the stored credentials at every mount: rewrite it too, or the
+        // console setting would be undone on the next boot
+        const char *cname = NULL; bool on_card = s && sd_cfg(NULL, NULL, &cname) && sd_write_cfg(s, p, cname);
+        snprintf(out, sizeof out, "ok %s%s, restarting esp", s ? "stored" : "cleared", on_card ? " (vz80.cfg updated)" : "");
         xport_write("!", 1); send_line(out);
         vTaskDelay(pdMS_TO_TICKS(200)); esp_restart();
     }
+    else if (!strcmp(req, "wipe")) {
+        // shipclear: nothing of the previous owner stays in this flash (Wi-Fi settings, name, mount history, core dump)
+        wifi_scrub(true);
+        send_line("!ok wiped, restarting esp"); vTaskDelay(pdMS_TO_TICKS(200)); esp_restart();
+    }
     else if (!strcmp(req, "reboot")) { send_line("!ok"); vTaskDelay(pdMS_TO_TICKS(100)); esp_restart(); }
     else if (!strcmp(req, "msxreset")) { link_msx_reset(); snprintf(out, sizeof out, "ok"); }
+    else if (!strncmp(req, "rd ", 3)) {
+        // "?rd OFF LEN PATH" (PATH last, spaces allowed) -> "!rd N US" + N raw bytes (N < LEN at the end of the
+        // file; US = microseconds the card read took), or "!err ...". Block cache experiment (2026-11-09): the
+        // RP2350 asks for part of an image on the card instead of importing the whole image.
+        static int rd_fd = -1; static char rd_path[224]; static uint8_t rd_buf[4096];   // plain read(): stdio's fread/fseek cost 6 ms per 4 KB, read() 3 ms (sdbench 2026-11-09)
+        char *e; unsigned long off = strtoul(req + 3, &e, 10), len = strtoul(e, &e, 10); while (*e == ' ') e++;
+        if (!*e || len == 0 || len > sizeof rd_buf) { xport_write("!", 1); send_line("err rd OFF LEN(<=4096) PATH"); return; }
+        if (rd_fd < 0 || strcmp(rd_path, e)) {
+            if (rd_fd >= 0) { close(rd_fd); rd_fd = -1; }
+            snprintf(rd_path, sizeof rd_path, "%s", e);
+            char full[256]; snprintf(full, sizeof full, "/sdcard%s", e);
+            rd_fd = open(full, O_RDONLY);
+            if (rd_fd < 0) { rd_path[0] = 0; xport_write("!", 1); send_line("err cannot open"); return; }
+        }
+        int64_t t0 = esp_timer_get_time();
+        size_t n = 0;
+        if (lseek(rd_fd, (off_t)off, SEEK_SET) == (off_t)off) { while (n < len) { ssize_t k = read(rd_fd, rd_buf + n, len - n); if (k <= 0) { if (k < 0) n = (size_t)-1; break; } n += (size_t)k; } }
+        int64_t us = esp_timer_get_time() - t0;
+        if (n == (size_t)-1) { close(rd_fd); rd_fd = -1; rd_path[0] = 0; xport_write("!", 1); send_line("err read"); return; }
+        snprintf(out, sizeof out, "!rd %u %ld", (unsigned)n, (long)us); send_line(out);
+        if (n) xport_write(rd_buf, n);
+        return;
+    }
+    else if (!strncmp(req, "ls ", 3) || !strncmp(req, "mount ", 6)) {
+        // MSX-side SD card API (docs/sdapi.md, RP sdapi.c), answered in the "?rd" form: "!rd N 0" + N bytes, the first one a status.
+        //   "?ls START PATH"          one page of the directory (sd_list_bin)
+        //   "?mount TYPE TARGET PATH" queue a mount on the httpd task (TYPE -1 = as stored); its result goes back as the console command `sdjob`
+        static uint8_t ls_buf[512]; int n = 1;
+        if (req[0] == 'l') { char *e; unsigned long start = strtoul(req + 3, &e, 10); while (*e == ' ') e++; n = sd_list_bin(e, (unsigned)start, ls_buf, sizeof ls_buf); }
+        else {
+            char *e; long type = strtol(req + 6, &e, 10); while (*e == ' ') e++;
+            char *t = e, *p = strchr(e, ' '); if (p) *p++ = 0;
+            ls_buf[0] = !p || !*p ? 0x22 : !sd_mounted() ? 0x20 : (uint8_t)web_sdjob((int)type, t, p);
+        }
+        snprintf(out, sizeof out, "!rd %d 0", n); send_line(out); xport_write(ls_buf, (size_t)n);
+        return;
+    }
+    else if (!strncmp(req, "txpower", 7)) { int d = atoi(req + 7); snprintf(out, sizeof out, wifi_set_tx_power(d) ? "ok %d dBm" : "err 0 (default) or 8..20", d ? d : 20); }   // RP console: `esp txpower N`
     else snprintf(out, sizeof out, "err unknown request");
     xport_write("!", 1); send_line(out);
 }
@@ -234,9 +363,17 @@ static void rx_task(void *arg) {
 void link_init(void) {
     crc_init();
     cmd_mutex = xSemaphoreCreateMutex(); done_sem = xSemaphoreCreateBinary(); fw_ok_sem = xSemaphoreCreateBinary(); bin_hdr_sem = xSemaphoreCreateBinary();
-    gpio_reset_pin(PIN_MSX_RST); gpio_set_direction(PIN_MSX_RST, GPIO_MODE_OUTPUT); gpio_set_level(PIN_MSX_RST, 0);   // 2.0: Q1 gate (active high pulls /RESET low)
+    link_msx_rst_pin_init();   // 2.0: Q1 gate (active high pulls /RESET low); also done first thing in app_main
     uart_start();
     xTaskCreate(rx_task, "link_rx", 4096, NULL, 10, NULL);
+}
+// GPIO18 is also USB D-: the ROM / a reset-to-default (gpio_reset_pin: input with pull-up) can pull Q1's gate up for a
+// moment and reset the MSX whenever the ESP32 restarts (seen 2026-11-10: `esp reboot` restarted the MSX). Drive it low
+// without ever enabling the pull-up, and keep the USB PHY off (sdkconfig: no USB-JTAG console, ESP_PHY_ENABLE_USB=n).
+void link_msx_rst_pin_init(void) {
+    gpio_set_level(PIN_MSX_RST, 0);
+    gpio_config_t c = { .pin_bit_mask = 1ULL << PIN_MSX_RST, .mode = GPIO_MODE_OUTPUT, .pull_up_en = GPIO_PULLUP_DISABLE, .pull_down_en = GPIO_PULLDOWN_ENABLE, .intr_type = GPIO_INTR_DISABLE };
+    gpio_config(&c); gpio_set_level(PIN_MSX_RST, 0);
 }
 void link_msx_reset(void) { gpio_set_level(PIN_MSX_RST, 1); vTaskDelay(pdMS_TO_TICKS(120)); gpio_set_level(PIN_MSX_RST, 0); }
 
@@ -313,18 +450,22 @@ StreamBufferHandle_t link_binary_begin(const char *cmd, uint32_t *total, int tim
 }
 const char *link_last_reply(void) { return bin_reply; }
 void link_binary_end(int timeout_ms) {
+    // The RP streams the whole payload whatever the caller did with it: drain what is still coming (an HTTP
+    // client that went away mid-transfer) so that raw bytes never reach the line parser as the next reply.
+    uint8_t sink[256]; uint32_t t0 = now_ms();
+    while (bin_mode && now_ms() - t0 < (uint32_t)timeout_ms) xStreamBufferReceive(bin_sb, sink, sizeof sink, pdMS_TO_TICKS(50));
     xSemaphoreTake(done_sem, pdMS_TO_TICKS(timeout_ms));
     collecting = false; bin_mode = false;
     xSemaphoreGive(cmd_mutex);
 }
 
-uint32_t link_baud(void) { return mode == LINK_MODE_SPI ? LINK_SPI_HZ : cur_baud; }
+uint32_t link_baud(void) { return mode == LINK_MODE_SPI ? spi_hz : cur_baud; }
 uint32_t link_resyncs(void) { return resync_count; }
 bool link_healthy(void) { return ok_ms && now_ms() - ok_ms < 8000; }
 void link_stats(uint32_t *rx, uint32_t *ok_ago_ms, uint32_t *negs, int *stage) { *rx = rx_bytes; *ok_ago_ms = ok_ms ? now_ms() - ok_ms : 0; *negs = neg_count; *stage = neg_stage; }
 void link_diag(char *buf, size_t n) {
     size_t txfree = 0; if (uart_up) uart_get_tx_buffer_free_size(LINK_UART, &txfree);
-    snprintf(buf, n, "%s txfree=%u rxage=%lu cmd=%d bin=%d/%lu col=%d spi f=%lu bh=%lu bp=%lu", mode == LINK_MODE_SPI ? "spi" : "uart", (unsigned)txfree, (unsigned long)(now_ms() - rxtask_ms), cmd_stage, bin_mode, (unsigned long)bin_left, collecting, (unsigned long)sst.frames, (unsigned long)sst.bad_hdr, (unsigned long)sst.bad_pay);
+    snprintf(buf, n, "%s probe=%d txfree=%u rxage=%lu cmd=%d bin=%d/%lu col=%d spi f=%lu bh=%lu bp=%lu", mode == LINK_MODE_SPI ? "spi" : "uart", gpio_get_level(PIN_MISO_RP), (unsigned)txfree, (unsigned long)(now_ms() - rxtask_ms), cmd_stage, bin_mode, (unsigned long)bin_left, collecting, (unsigned long)sst.frames, (unsigned long)sst.bad_hdr, (unsigned long)sst.bad_pay);
 }
 static bool ping(void) { char out[64]; return cmd_locked("baud", out, sizeof out, 800) >= 0 && strstr(out, "usage") != NULL; }   // mutex held by caller
 static void set_baud(uint32_t b) { resync_count++; uart_wait_tx_done(LINK_UART, pdMS_TO_TICKS(100)); uart_set_baudrate(LINK_UART, b); cur_baud = b; vTaskDelay(pdMS_TO_TICKS(30)); rx_reset_req = true; vTaskDelay(pdMS_TO_TICKS(60)); }
@@ -334,15 +475,18 @@ static void set_baud(uint32_t b) { resync_count++; uart_wait_tx_done(LINK_UART, 
 // frame fall back to UART (the RP may be running an older firmware, or is in the ESP download bridge).
 // From UART, move to SPI when the board probe says 2.0 and the RP does not answer on the UART.
 void link_negotiate(void) {
-    static bool first = true;
     if (mode == LINK_MODE_SPI) {
-        if (sst.last_ok_ms && now_ms() - sst.last_ok_ms < 3000) { neg_stage = 30; return; }
+        // 6 s of patience: the RP ignores CS edges for 3 s after it reset us (`esp reset`), then needs a trial
+        if (sst.last_ok_ms ? now_ms() - sst.last_ok_ms < 3000 : now_ms() - spi_since_ms < 6000) { neg_stage = 30; return; }
         if (xSemaphoreTake(cmd_mutex, pdMS_TO_TICKS(3000)) != pdTRUE) { neg_stage = 20; return; }
-        neg_stage = 31; ESP_LOGW(TAG, "no SPI frames: back to UART");
-        spi_stop(); resync_count++;
+        neg_stage = 31; ESP_LOGW(TAG, "no SPI frames: back to UART (next SPI attempt in 30 s)");
+        spi_stop(); resync_count++; spi_backoff_until = now_ms() + 30000;   // leave the UART usable (console, OTA) between attempts
         xSemaphoreGive(cmd_mutex);
     }
-    if (first) { first = false; if (link_board_probe()) { if (xSemaphoreTake(cmd_mutex, pdMS_TO_TICKS(3000)) == pdTRUE) { neg_stage = 32; spi_start(); xSemaphoreGive(cmd_mutex); return; } } }
+    // The RP says "2.0 here" on IO1 whenever it is on the UART (also after it rebooted into the UART while we
+    // kept talking UART): probe on every pass, not only at boot, or a 2.0 board can settle on the UART for good
+    // (MSX power-on race, 2026-11-07).
+    if (link_board_probe() && (int32_t)(now_ms() - spi_backoff_until) >= 0) { if (xSemaphoreTake(cmd_mutex, pdMS_TO_TICKS(3000)) == pdTRUE) { neg_stage = 32; spi_start(); xSemaphoreGive(cmd_mutex); return; } }
     // Never touch the baud rate while a command or a firmware transfer owns the link: a busy mutex is
     // not a silent RP.
     neg_wanted = true;
@@ -355,7 +499,7 @@ void link_negotiate(void) {
             // One silent ping is not proof of a reboot: the RP stalls the console for a flash write
             // (catalog/settings) or a long MSX bus stall. Switch speeds only after two misses in a row.
             if (++misses < 2) { neg_stage = 14; break; }
-            if (link_board_probe()) { neg_stage = 33; spi_start(); misses = 0; break; }   // 2.0 with the RP waiting for SPI
+            if (link_board_probe() && (int32_t)(now_ms() - spi_backoff_until) >= 0) { neg_stage = 33; spi_start(); misses = 0; break; }   // 2.0 with the RP waiting for SPI (not while backing off: then try the other baud)
             neg_stage = 2;
             set_baud(cur_baud == FAST_BAUD ? 115200 : FAST_BAUD);
             neg_stage = 3;
